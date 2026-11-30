@@ -110,6 +110,7 @@ function renderEstoque() {
   var tab = _estoqueTab;
   var isMp   = tab === 'estoque';
   var isPa   = tab === 'acabado';
+  var isIns  = tab === 'insumos';
   var isMov  = tab === 'movimentacao';
   var isHist = tab === 'historico';
   var isCust = tab === 'custo';
@@ -122,11 +123,13 @@ function renderEstoque() {
     '<div style="display:flex;border-bottom:2px solid var(--border);margin-bottom:1.5rem;flex-wrap:wrap">' +
       tabBtn('estoque',      '🌾 Matéria Prima',    isMp)  +
       tabBtn('acabado',      '📦 Produto Acabado',  isPa)  +
+      tabBtn('insumos',      '🧴 Insumos',          isIns) +
       tabBtn('movimentacao', '↕ Entrada / Saída',   isMov) +
     '</div>';
 
   if (isMp)    return tabBar + renderEstoqueLista();
   if (isPa)    return tabBar + renderEstoqueAcabado();
+  if (isIns)   return tabBar + renderEstoqueInsumos();
   if (isMov)   return tabBar + renderEstoqueMovimentacao();
   if (isHist)  return tabBar + (estoqueLiberado() ? renderEstoqueHistorico() : '<div class="empty-state">'+iconEmpty()+'<p>Acesso restrito.</p></div>');
   if (isCust)  return tabBar + (estoqueLiberado() ? renderEstoqueCusto() : '<div class="empty-state">'+iconEmpty()+'<p>Acesso restrito.</p></div>');
@@ -643,6 +646,246 @@ function estoqueExcluirAcabado(idx) {
   saveState();
   var c = document.getElementById('page-content');
   if (c) c.innerHTML = renderEstoque();
+}
+
+// ── INSUMOS (limpeza, escritório, embalagens) ───────────────────────────────
+// Lista simples: nome, quantidade, unidade e mínimo — tudo digitado pelo usuário.
+// Não mexe em matéria prima nem em produto acabado.
+
+var _estoqueBuscaIns = '';
+
+var INSUMOS_INICIAIS = [
+  'Pacote de Papel Higiênico', 'Papel Sulfite', 'Detergente', 'Caixa Etiqueta Grande', 'Álcool',
+  'Etiqueta Pequena', 'Água Sanitária', 'Papel Toalha', 'Sapólio', 'Desinfetante', 'Sabonete',
+  'Pano Perfex', 'Saco de Lixo', 'Caixa Óleo 3L', 'Caixa Óleo 1L', 'Caixa Óleo 500ml',
+  'Caixa Maleta', 'Caixa Cereais', 'Caixa de Fita Adesiva', 'Stretch Transparente', 'Embalagem Cereais'
+];
+
+function estoqueInsumos() {
+  if (!Array.isArray(state.estoque.insumos)) state.estoque.insumos = [];
+  return state.estoque.insumos;
+}
+
+// Cadastra a lista inicial uma única vez (a flag impede recriar se o usuário apagar tudo)
+function estoqueSemearInsumos() {
+  if (state.estoque.insumosIniciado || estoqueInsumos().length) return false;
+  INSUMOS_INICIAIS.forEach(function(n) { state.estoque.insumos.push({ nome: n, qtd: 0, unidade: '', minimo: 0 }); });
+  state.estoque.insumosIniciado = true;
+  addLog('Cadastrou a lista inicial de insumos (' + INSUMOS_INICIAIS.length + ' itens)');
+  return true;
+}
+
+function renderEstoqueInsumos() {
+  var lista = estoqueInsumos().slice().map(function(p,i){ return {p:p,i:i}; });
+  var busca = (_estoqueBuscaIns || '').toLowerCase();
+  if (busca) lista = lista.filter(function(o){ return (o.p.nome||'').toLowerCase().indexOf(busca) !== -1; });
+  lista.sort(function(a,b){ return (a.p.nome||'').localeCompare(b.p.nome||'', 'pt-BR'); });
+
+  function nivel(p){ var q = Number(p.qtd)||0; return q <= 0 ? 0 : (q <= (Number(p.minimo)||0) ? 1 : 2); }
+  var nZerado = 0, nBaixo = 0;
+  estoqueInsumos().forEach(function(p){ var n = nivel(p); if (n === 0) nZerado++; else if (n === 1) nBaixo++; });
+
+  var html =
+    '<div style="display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin-bottom:1rem">' +
+      '<input type="text" placeholder="Buscar insumo..." value="' + esc(_estoqueBuscaIns || '') + '" ' +
+        'oninput="estoqueSetBuscaIns(this.value)" ' +
+        'style="flex:1;min-width:200px;padding:0.6rem 0.9rem;border:0.5px solid var(--border2);border-radius:9px;background:var(--input-bg);color:var(--text);font-size:0.9rem;outline:none">' +
+      (estoqueLiberado() ? '<button class="btn btn-green" onclick="estoqueAbrirModalInsumo(null)">+ Novo Insumo</button>' : '') +
+    '</div>';
+
+  if (estoqueInsumos().length) {
+    html += '<div style="display:flex;flex-wrap:wrap;gap:10px;margin-bottom:1rem">' +
+      '<div style="padding:8px 16px;background:var(--bg3);border-radius:9px;font-size:0.82rem">' +
+        '<span style="color:var(--text3)">Itens: </span><strong>' + estoqueInsumos().length + '</strong></div>' +
+      (nBaixo ? '<div style="padding:8px 16px;background:rgba(224,124,0,0.12);border-radius:9px;font-size:0.82rem;color:var(--amber)">' +
+        '<strong>' + nBaixo + '</strong> abaixo do mínimo</div>' : '') +
+      (nZerado ? '<div style="padding:8px 16px;background:rgba(192,57,43,0.12);border-radius:9px;font-size:0.82rem;color:var(--red)">' +
+        '<strong>' + nZerado + '</strong> zerado' + (nZerado>1?'s':'') + '</div>' : '') +
+    '</div>';
+  }
+
+  if (!lista.length) {
+    return html + '<div class="empty-state">' + iconEmpty() +
+      '<p>' + (busca ? 'Nenhum insumo encontrado.' : 'Nenhum insumo cadastrado.') + '</p></div>';
+  }
+
+  var th = 'padding:10px 12px;font-size:0.72rem;text-transform:uppercase;letter-spacing:0.5px;color:var(--text3)';
+  html += '<div class="card" style="padding:0;overflow:hidden">' +
+    '<div style="overflow-x:auto"><table style="width:100%;border-collapse:collapse;font-size:0.86rem">' +
+    '<thead><tr style="background:var(--bg3);border-bottom:2px solid var(--border)">' +
+      '<th style="text-align:left;' + th + ';padding-left:14px">Insumo</th>' +
+      '<th style="text-align:center;' + th + '">Estoque</th>' +
+      '<th style="text-align:center;' + th + '">Mínimo</th>' +
+      '<th style="text-align:center;' + th + '">Status</th>' +
+      '<th style="padding:10px 14px"></th>' +
+    '</tr></thead><tbody>';
+
+  lista.forEach(function(o, k) {
+    var p = o.p, i = o.i, n = nivel(p);
+    var cor   = n === 0 ? 'var(--red)' : (n === 1 ? 'var(--amber)' : 'var(--green)');
+    var badge = n === 0 ? 'Zerado'     : (n === 1 ? 'Baixo'        : 'OK');
+    html += '<tr style="border-bottom:0.5px solid var(--border);' + (k % 2 ? 'background:var(--bg3)' : '') + '">' +
+      '<td style="padding:9px 14px;font-weight:600">' + esc(p.nome) +
+        (p.unidade ? '<span style="font-weight:400;color:var(--text3);font-size:0.78rem"> · ' + esc(p.unidade) + '</span>' : '') +
+      '</td>' +
+      '<td style="padding:9px 12px;text-align:center;font-weight:700;font-size:1rem;color:' + cor + '">' + (Number(p.qtd)||0) + '</td>' +
+      '<td style="padding:9px 12px;text-align:center;color:var(--text3)">' + (p.minimo || '—') + '</td>' +
+      '<td style="padding:9px 12px;text-align:center">' +
+        '<span style="font-size:0.72rem;font-weight:700;padding:2px 10px;border-radius:20px;background:' + cor + '18;color:' + cor + '">' + badge + '</span>' +
+      '</td>' +
+      '<td style="padding:9px 14px;text-align:right;white-space:nowrap">' +
+        (podeOperarEstoque() ? '<button onclick="estoqueMovInsumo(' + i + ',\'entrada\')" title="Entrada" style="background:none;border:0.5px solid var(--border2);border-radius:7px;padding:3px 9px;color:var(--green);cursor:pointer;font-size:0.8rem;margin-right:4px">+</button>' +
+                              '<button onclick="estoqueMovInsumo(' + i + ',\'saida\')" title="Saída" style="background:none;border:0.5px solid var(--border2);border-radius:7px;padding:3px 9px;color:var(--red);cursor:pointer;font-size:0.8rem;margin-right:4px">−</button>' : '') +
+        (estoqueLiberado() ? '<button onclick="estoqueAbrirModalInsumo(' + i + ')" title="Editar" style="background:none;border:none;cursor:pointer;font-size:0.85rem;padding:2px 5px">✏️</button>' +
+                     '<button onclick="estoqueExcluirInsumo(' + i + ')" title="Excluir" style="background:none;border:none;color:var(--red);cursor:pointer;font-size:0.9rem;padding:2px 5px">×</button>' : '') +
+      '</td>' +
+    '</tr>';
+  });
+
+  html += '</tbody></table></div></div>';
+  return html;
+}
+
+function estoqueRedesenhar() {
+  var c = document.getElementById('page-content');
+  if (c) c.innerHTML = renderEstoque();
+}
+
+function estoqueSetBuscaIns(v) {
+  _estoqueBuscaIns = v;
+  estoqueRedesenhar();
+  var inp = document.querySelector('input[placeholder^="Buscar insumo"]');
+  if (inp) { inp.focus(); inp.setSelectionRange(v.length, v.length); }
+}
+
+function estoqueMovInsumo(idx, tipo) {
+  var p = estoqueInsumos()[idx];
+  if (!p) return;
+  var modal = document.getElementById('modal');
+  var mc    = document.getElementById('modal-content');
+  if (!modal || !mc) return;
+  var ehEntrada = tipo === 'entrada';
+  mc.innerHTML =
+    '<div style="padding:1.5rem;min-width:320px;max-width:400px">' +
+      '<div style="font-size:1.1rem;font-weight:700;margin-bottom:4px">' +
+        (ehEntrada ? '📥 Entrada' : '📤 Saída') + ' — Insumo</div>' +
+      '<div style="font-size:0.85rem;color:var(--text3);margin-bottom:1.25rem">' +
+        esc(p.nome) + ' · estoque atual: <strong>' + (Number(p.qtd)||0) + (p.unidade ? ' ' + esc(p.unidade) : '') + '</strong></div>' +
+      '<div style="margin-bottom:12px">' +
+        '<label style="font-size:0.8rem;color:var(--text2);display:block;margin-bottom:4px;font-weight:600">Quantidade *</label>' +
+        '<input id="ins-mov-qtd" type="number" min="0" step="any" value="1" class="tn-input" style="width:100%;margin:0">' +
+      '</div>' +
+      '<div style="margin-bottom:1.25rem">' +
+        '<label style="font-size:0.8rem;color:var(--text2);display:block;margin-bottom:4px;font-weight:600">Observação</label>' +
+        '<input id="ins-mov-obs" class="tn-input" placeholder="' + (ehEntrada ? 'Ex: compra' : 'Ex: uso na expedição') + '" style="width:100%;margin:0">' +
+      '</div>' +
+      '<div style="display:flex;gap:8px">' +
+        '<button class="btn" style="flex:1" onclick="closeModal()">Cancelar</button>' +
+        '<button class="btn ' + (ehEntrada ? 'btn-green' : 'btn-red') + '" style="flex:1" ' +
+          'onclick="estoqueSalvarMovInsumo(' + idx + ',\'' + tipo + '\')">✓ Confirmar</button>' +
+      '</div>' +
+      '<div id="ins-mov-status" style="font-size:0.82rem;color:var(--red);text-align:center;margin-top:8px;min-height:1.2em"></div>' +
+    '</div>';
+  modal.style.display = 'flex';
+  setTimeout(function(){ var e = document.getElementById('ins-mov-qtd'); if (e) { e.focus(); e.select(); } }, 50);
+}
+
+function estoqueSalvarMovInsumo(idx, tipo) {
+  var p = estoqueInsumos()[idx];
+  if (!p) return;
+  var qtd = parseFloat(((document.getElementById('ins-mov-qtd')||{}).value || '0').replace(',','.')) || 0;
+  var obs = ((document.getElementById('ins-mov-obs')||{}).value || '').trim();
+  var st  = document.getElementById('ins-mov-status');
+  if (qtd <= 0) { if (st) st.textContent = '⚠ Informe uma quantidade válida.'; return; }
+  var atual = Number(p.qtd) || 0;
+  if (tipo === 'saida' && qtd > atual) { if (st) st.textContent = '⚠ Quantidade maior que o estoque (' + atual + ').'; return; }
+
+  p.qtd = Math.round((tipo === 'entrada' ? atual + qtd : atual - qtd) * 1000) / 1000;
+
+  var now = new Date();
+  state.estoque.movimentacoes.push({
+    id: Date.now(),
+    data: now.toLocaleDateString('pt-BR') + ' ' + now.toLocaleTimeString('pt-BR', {hour:'2-digit',minute:'2-digit'}),
+    dataISO: now.toISOString().slice(0,10),
+    produto: p.nome,
+    tipo: tipo,
+    qtd: qtd,
+    saldoApos: p.qtd,
+    usuario: state.currentUser ? state.currentUser.login : '--',
+    obs: obs,
+    insumo: true,
+  });
+  addLog((tipo === 'entrada' ? 'Entrada' : 'Saída') + ' de insumo: ' + qtd + ' ' + p.nome +
+    ' (antes: ' + atual + ' → agora: ' + p.qtd + ')');
+  saveState();
+  closeModal();
+  estoqueRedesenhar();
+}
+
+function estoqueAbrirModalInsumo(idx) {
+  var p = (idx !== null && idx !== undefined) ? estoqueInsumos()[idx] : null;
+  var modal = document.getElementById('modal');
+  var mc    = document.getElementById('modal-content');
+  if (!modal || !mc) return;
+  var lbl = 'font-size:0.8rem;color:var(--text2);display:block;margin-bottom:4px;font-weight:600';
+  mc.innerHTML =
+    '<div style="padding:1.5rem;min-width:320px;max-width:420px">' +
+      '<div style="font-size:1.1rem;font-weight:700;margin-bottom:1.25rem">' + (p ? '✏️ Editar Insumo' : '+ Novo Insumo') + '</div>' +
+      '<div style="margin-bottom:12px"><label style="' + lbl + '">Nome *</label>' +
+        '<input id="ins-nome" class="tn-input" placeholder="Ex: Detergente" value="' + esc(p ? p.nome : '') + '" style="width:100%;margin:0"></div>' +
+      '<div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:12px">' +
+        '<div><label style="' + lbl + '">Unidade</label>' +
+          '<input id="ins-unidade" class="tn-input" placeholder="Ex: un, pacote, rolo" value="' + esc(p ? (p.unidade||'') : '') + '" style="width:100%;margin:0"></div>' +
+        '<div><label style="' + lbl + '">Estoque mínimo</label>' +
+          '<input id="ins-minimo" type="number" min="0" step="any" class="tn-input" placeholder="0 = sem aviso" value="' + (p && p.minimo ? p.minimo : '') + '" style="width:100%;margin:0"></div>' +
+      '</div>' +
+      (p ? '' : '<div style="margin-bottom:12px"><label style="' + lbl + '">Estoque inicial</label>' +
+        '<input id="ins-qtd" type="number" min="0" step="any" class="tn-input" placeholder="0" style="width:100%;margin:0"></div>') +
+      '<div style="display:flex;gap:8px;margin-top:0.5rem">' +
+        '<button class="btn" style="flex:1" onclick="closeModal()">Cancelar</button>' +
+        '<button class="btn btn-green" style="flex:1" onclick="estoqueSalvarInsumo(' + (p ? idx : 'null') + ')">💾 Salvar</button>' +
+      '</div>' +
+      '<div id="ins-status" style="font-size:0.82rem;color:var(--red);text-align:center;margin-top:8px;min-height:1.2em"></div>' +
+    '</div>';
+  modal.style.display = 'flex';
+  setTimeout(function(){ var e = document.getElementById('ins-nome'); if (e) e.focus(); }, 50);
+}
+
+function estoqueSalvarInsumo(idx) {
+  var nome    = ((document.getElementById('ins-nome')   ||{}).value || '').trim();
+  var unidade = ((document.getElementById('ins-unidade')||{}).value || '').trim();
+  var minimo  = parseFloat(((document.getElementById('ins-minimo')||{}).value || '0').replace(',','.')) || 0;
+  var qtdEl   = document.getElementById('ins-qtd');
+  var st      = document.getElementById('ins-status');
+  if (!nome) { if (st) st.textContent = '⚠ Informe o nome do insumo.'; return; }
+
+  var lista = estoqueInsumos();
+  var dup = lista.some(function(p, i){ return (p.nome||'').toLowerCase() === nome.toLowerCase() && i !== idx; });
+  if (dup) { if (st) st.textContent = '⚠ Já existe um insumo com esse nome.'; return; }
+
+  if (idx !== null && lista[idx]) {
+    lista[idx] = Object.assign({}, lista[idx], { nome: nome, unidade: unidade, minimo: minimo });
+    addLog('Editou insumo: "' + nome + '"');
+  } else {
+    var qtd = qtdEl ? (parseFloat(String(qtdEl.value || '0').replace(',','.')) || 0) : 0;
+    lista.push({ nome: nome, qtd: qtd, unidade: unidade, minimo: minimo });
+    state.estoque.insumosIniciado = true;
+    addLog('Cadastrou insumo: "' + nome + '"');
+  }
+  saveState();
+  closeModal();
+  estoqueRedesenhar();
+}
+
+function estoqueExcluirInsumo(idx) {
+  var lista = estoqueInsumos();
+  var p = lista[idx];
+  if (!p) return;
+  if (!confirm('Excluir o insumo "' + p.nome + '"?')) return;
+  lista.splice(idx, 1);
+  addLog('Excluiu insumo: "' + p.nome + '"');
+  saveState();
+  estoqueRedesenhar();
 }
 
 function renderEstoqueMovimentacao() {
@@ -1222,6 +1465,8 @@ function setupEstoque() {}
 function estoqueSetTab(tab) {
   _estoqueTab = tab;
   _estoqueOrdemAberto = false;
+  // Primeira vez que alguém abre Insumos: cadastra a lista inicial (ação do usuário, não em segundo plano)
+  if (tab === 'insumos' && estoqueSemearInsumos()) saveState();
   navigate('estoque');
 }
 

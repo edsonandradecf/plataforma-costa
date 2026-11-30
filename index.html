@@ -552,6 +552,8 @@ function applyParsed(parsed, forceMerge) {
     movimentacoes:   manterLista(est.movimentacoes),
     historicoManual: manterLista(est.historicoManual),
     acabados:        manterLista(est.acabados),
+    insumos:         manterLista(est.insumos),
+    insumosIniciado: !!est.insumosIniciado,
   };
   var pt = parsed.ponto || {};
   // Formato correto: { colaboradores: [...], registros: [...] }
@@ -3666,7 +3668,7 @@ var _mktsMesSel  = ''; // mês independente
 // [RADAR -- carregado de pages/radar.js]
 </script>
 <script src="pages/ponto.js?v=2"></script>
-<script src="pages/estoque.js?v=3"></script>
+<script src="pages/estoque.js?v=4"></script>
 <script src="pages/shopee.js?v=3"></script>
 <script src="pages/tabnutri.js?v=2"></script>
 <script src="pages/produtos.js?v=2"></script>

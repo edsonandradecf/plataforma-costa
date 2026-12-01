@@ -21,7 +21,7 @@ function atCss() {
   var st = document.createElement('style'); st.id = 'at-css';
   st.textContent = [
     '.at{--a-bg:rgba(15,23,42,.62);--a-bg2:rgba(30,41,82,.45);--a-bd:rgba(96,165,250,.18);--a-tx:#e5ecff;--a-sub:#93a4c8;--a-az:#3b82f6;--a-az2:#60a5fa;',
-    '--a-v:#f87171;--a-a:#fbbf24;--a-g:#34d399;--a-tr:rgba(148,163,184,.16);color:var(--a-tx);display:grid;grid-template-columns:1fr 340px;grid-template-rows:auto minmax(0,1fr);gap:12px;height:calc(100vh - 110px);min-height:520px;font-size:13px}',
+    '--a-v:#f87171;--a-a:#fbbf24;--a-g:#34d399;--a-tr:rgba(148,163,184,.16);color:var(--a-tx);display:grid;grid-template-columns:1fr 340px;grid-template-rows:auto auto minmax(0,1fr);gap:12px;height:calc(100vh - 110px);min-height:520px;font-size:13px}',
     '.at-card{background:var(--a-bg);backdrop-filter:blur(20px);-webkit-backdrop-filter:blur(20px);border:1px solid var(--a-bd);border-radius:14px;padding:12px 14px;min-height:0;display:flex;flex-direction:column;box-shadow:0 8px 30px rgba(2,6,23,.35)}',
     '.at-esq{display:flex;flex-direction:column;gap:12px;min-height:0;overflow:auto}',
     '.at-h2{margin:0;font-size:14px;font-weight:700;color:#fff;display:flex;align-items:center;gap:8px}',
@@ -69,6 +69,17 @@ function atCss() {
     '.at-pf-dt{font-size:20px;font-weight:800;color:#fff;margin-top:2px}.at-pf-dt small{font-size:12px;font-weight:600;color:var(--a-az2);margin-left:6px}',
     '.at-pf-it{font-size:11px;color:#c7d6f5;margin-top:6px;line-height:1.5}',
     '.at-pf.hoje .at-pf-dt small{color:var(--a-a)}',
+    '.at-fat{grid-column:1/-1;display:grid;grid-template-columns:1fr 1fr;gap:12px}',
+    '.at-fc{position:relative;overflow:hidden;border-radius:16px;padding:16px 20px;border:1px solid rgba(96,165,250,.35);box-shadow:0 10px 34px rgba(2,6,23,.45);background:linear-gradient(135deg,rgba(37,99,235,.55),rgba(15,23,42,.75))}',
+    '.at-fc.mes{background:linear-gradient(135deg,rgba(14,165,233,.45),rgba(30,27,75,.8))}',
+    '.at-fc:after{content:"";position:absolute;right:-40px;top:-40px;width:160px;height:160px;border-radius:50%;background:radial-gradient(circle,rgba(255,255,255,.14),transparent 70%)}',
+    '.at-fc-lb{font-size:12px;font-weight:700;text-transform:uppercase;letter-spacing:.06em;color:#c7d6f5}',
+    '.at-fc-v{font-size:34px;font-weight:800;color:#fff;margin:4px 0 6px;font-variant-numeric:tabular-nums;letter-spacing:-.01em}',
+    '.at-fc-v small{font-size:16px;font-weight:700;opacity:.8;margin-right:4px}',
+    '.at-fc-ln{display:flex;align-items:center;gap:10px;flex-wrap:wrap;font-size:12px;color:#c7d6f5}',
+    '.at-fc-tx{display:inline-flex;align-items:center;gap:4px;font-weight:800;font-size:13px;padding:3px 10px;border-radius:20px}',
+    '.at-fc-tx.up{background:rgba(52,211,153,.18);color:#34d399}.at-fc-tx.down{background:rgba(248,113,113,.18);color:#f87171}.at-fc-tx.eq{background:rgba(148,163,184,.18);color:#cbd5e1}',
+    '@media(max-width:900px){.at-fat{grid-template-columns:1fr}}',
     '.at:fullscreen{height:100vh;padding:16px;box-sizing:border-box;background:linear-gradient(135deg,#0b1430,#1e2a5a);overflow:auto}',
     '.at:-webkit-full-screen{height:100vh;padding:16px;box-sizing:border-box;background:linear-gradient(135deg,#0b1430,#1e2a5a);overflow:auto}',
     '@media(max-width:900px){.at{grid-template-columns:1fr;height:auto}}'
@@ -137,7 +148,30 @@ function atHtml() {
     '<button class="at-btn sec" onclick="atAbrirForm()">+ Nova</button></div>' +
     '<div id="at-form">' + (_atEditId !== null ? atFormHtml() : '') + '</div>' +
     '<div class="at-lista">' + atListaHtml() + '</div></div></div>';
-  return top + esq + dir;
+  return atFatHtml() + top + esq + dir;
+}
+
+// Cards de faturamento (dia e mês): lê /tvPedidos.json -> fat:{dia,mes:{valor,anterior,taxa,pedidos,ini,fim,cmpIni,cmpFim}}.
+// Gravado pelo tv-sync do UpSeller (Análises > Desempenho de Vendas, "Valor Total de Vendas", comparado ao período anterior).
+var AT_MESES = ['janeiro','fevereiro','março','abril','maio','junho','julho','agosto','setembro','outubro','novembro','dezembro'];
+function atMoeda(v) { return Number(v || 0).toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 }); }
+function atFatCard(tit, f, cls, cmpTxt) {
+  if (!f) return '<div class="at-fc ' + cls + '"><div class="at-fc-lb">' + tit + '</div><div class="at-fc-v">—</div>' +
+    '<div class="at-fc-ln">' + (_atPed === null ? 'Carregando…' : 'Aguardando a primeira leitura do dia.') + '</div></div>';
+  var t = f.taxa, tx = t == null ? '' : '<span class="at-fc-tx ' + (t > 0 ? 'up' : t < 0 ? 'down' : 'eq') + '">' +
+    (t > 0 ? '▲' : t < 0 ? '▼' : '•') + ' ' + Math.abs(t).toLocaleString('pt-BR', { maximumFractionDigits: 1 }) + '%</span>';
+  return '<div class="at-fc ' + cls + '" title="Período anterior: R$ ' + atMoeda(f.anterior) + '"><div class="at-fc-lb">' + tit + '</div>' +
+    '<div class="at-fc-v"><small>R$</small>' + atMoeda(f.valor) + '</div>' +
+    '<div class="at-fc-ln">' + tx + '<span>' + cmpTxt + '</span><span>· ' + (f.pedidos || 0).toLocaleString('pt-BR') + ' pedidos</span></div></div>';
+}
+function atFatHtml() {
+  var p = _atPed, hoje = atIso(atHoje()), fat = p && p.fat && p.diaRef === hoje ? p.fat : null;
+  var dia = fat && fat.dia, mes = fat && fat.mes;
+  var fd = function(iso){ return iso ? atFmtD(atData(iso)) : ''; };
+  var cmpMes = mes ? 'vs ' + (mes.cmpIni === mes.cmpFim ? fd(mes.cmpIni) : fd(mes.cmpIni) + ' a ' + fd(mes.cmpFim)) : '';
+  return '<div class="at-fat">' +
+    atFatCard('💰 Faturamento de hoje', dia, 'dia', 'vs ontem') +
+    atFatCard('📅 Faturamento de ' + AT_MESES[atHoje().getMonth()], mes, 'mes', cmpMes) + '</div>';
 }
 
 // Card "Pedidos hoje": lê /tvPedidos.json (gravado pelo tv-sync do UpSeller a cada 10 min, seg–sáb 8h–17h).

@@ -69,6 +69,8 @@ function atCss() {
     '.at-pf-dt{font-size:20px;font-weight:800;color:#fff;margin-top:2px}.at-pf-dt small{font-size:12px;font-weight:600;color:var(--a-az2);margin-left:6px}',
     '.at-pf-it{font-size:11px;color:#c7d6f5;margin-top:6px;line-height:1.5}',
     '.at-pf.hoje .at-pf-dt small{color:var(--a-a)}',
+    '.at:fullscreen{height:100vh;padding:16px;box-sizing:border-box;background:linear-gradient(135deg,#0b1430,#1e2a5a);overflow:auto}',
+    '.at:-webkit-full-screen{height:100vh;padding:16px;box-sizing:border-box;background:linear-gradient(135deg,#0b1430,#1e2a5a);overflow:auto}',
     '@media(max-width:900px){.at{grid-template-columns:1fr;height:auto}}'
   ].join('\n');
   document.head.appendChild(st);
@@ -80,7 +82,44 @@ function renderAtencao() {
     return '<div class="empty-state"><p>Acesso restrito a administradores.</p></div>';
   atCss();
   setTimeout(atCarregar, 0);
+  setTimeout(atIniciar, 0);
   return '<div class="at" id="at-root">' + atHtml() + '</div>';
+}
+
+// ---------- TELA SEMPRE ACESA + RELEITURA + TELA CHEIA (como na TV) ----------
+var _atWake = null, _atTimer = null;
+function atManterAcesa() {
+  try {
+    if (!navigator.wakeLock || _atWake) return;
+    navigator.wakeLock.request('screen').then(function(l) {
+      _atWake = l; l.addEventListener('release', function(){ _atWake = null; });
+    }).catch(function(){});
+  } catch (e) {}
+}
+function atIniciar() {
+  atManterAcesa();
+  if (_atTimer) return;
+  // Relê os dados a cada 60 s (só LÊ). Para sozinho quando sai da página.
+  _atTimer = setInterval(function() {
+    if (!document.getElementById('at-root')) { atParar(); return; }
+    atCarregar();
+  }, 60000);
+}
+function atParar() {
+  if (_atTimer) { clearInterval(_atTimer); _atTimer = null; }
+  if (_atWake) { try { _atWake.release(); } catch (e) {} _atWake = null; }
+}
+document.addEventListener('visibilitychange', function() {
+  if (document.visibilityState === 'visible' && document.getElementById('at-root')) atManterAcesa();
+});
+function atTelaCheia() {
+  var box = document.getElementById('at-root');
+  if (!box) return;
+  if (!document.fullscreenElement && !document.webkitFullscreenElement) {
+    (box.requestFullscreen || box.webkitRequestFullscreen || function(){}).call(box);
+  } else {
+    (document.exitFullscreen || document.webkitExitFullscreen || function(){}).call(document);
+  }
 }
 
 function atHtml() {
@@ -88,7 +127,8 @@ function atHtml() {
   var top = '<div class="at-card at-barra-top"><div class="at-ord"><span>Ordenar Full:</span>' +
     [['vendas','Mais vendas'],['zerado','Zerado'],['saudavel','Saudável']].map(function(o){
       return '<button class="' + (_atOrd === o[0] ? 'on' : '') + '" onclick="atOrdenar(\'' + o[0] + '\')">' + o[1] + '</button>'; }).join('') +
-    '</div><span class="at-upd">' + (f && f.data ? 'Full atualizado em <b>' + atFmtD(atData(f.data)) + '</b> · atualiza sozinho às 6h e às 18h' : (f === null ? 'Carregando…' : 'Full ainda sem dados')) + '</span></div>';
+    '</div><span class="at-upd">' + (f && f.data ? 'Full atualizado em <b>' + atFmtD(atData(f.data)) + '</b> · atualiza sozinho às 6h e às 18h' : (f === null ? 'Carregando…' : 'Full ainda sem dados')) + '</span>' +
+    '<button class="at-btn sec" onclick="atTelaCheia()">⛶ Tela cheia</button></div>';
   var esq = '<div class="at-esq">' +
     '<div class="at-card">' + atBloco('📦 Full Mercado Livre', f && f.ml, f && f.obs && f.obs.ml) + '</div>' +
     '<div class="at-card">' + atBloco('📦 Full Shopee', f && f.shopee, f && f.obs && f.obs.shopee) + '</div></div>';

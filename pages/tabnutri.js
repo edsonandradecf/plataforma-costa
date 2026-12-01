@@ -544,12 +544,6 @@ function tnGeneratePDF(qtdEtiquetas) {
           // Nota %VD
           '<div style="font-size:8px;color:#555;margin-top:4px">*% Valores Diários com base em dieta de 2000kcal.</div>'+
 
-          // Barcode placeholder (img injetada depois via id)
-          '<div style="text-align:center;margin-top:6px">'+
-            '<img id="tn-bc-img" style="height:50px;max-width:220px;display:block;margin:0 auto">'+
-            (d.ean ? '<div style="font-size:9px;margin-top:2px">'+esc(d.ean)+'</div>' : '')+
-          '</div>'+
-
         '</div>'+
 
         // ── COLUNA DIREITA ──
@@ -584,10 +578,16 @@ function tnGeneratePDF(qtdEtiquetas) {
           '<div style="border-top:1px solid #aaa;margin-bottom:8px"></div>'+
 
           // QR + "Saiba mais"
-          '<div style="display:flex;flex-direction:column;align-items:center;justify-content:center;flex:1;gap:8px">'+
+          '<div style="display:flex;flex-direction:column;align-items:center;justify-content:center;flex:1;gap:6px">'+
             '<img id="tn-qr-img" style="width:90px;height:90px">'+
-            '<div style="font-size:11px;font-weight:700;text-align:center;line-height:1.4;max-width:200px">Saiba mais sobre o seu produto lendo o QR Code</div>'+
+            '<div style="font-size:11px;font-weight:700;text-align:center;line-height:1.3;max-width:220px">Saiba mais sobre o seu produto lendo o QR Code</div>'+
           '</div>'+
+
+          // Código de barras grande, logo abaixo do QR (img injetada depois via id)
+          (d.ean ? '<div style="text-align:center;margin-top:6px;border-top:1px solid #aaa;padding-top:6px">'+
+            '<img id="tn-bc-img" style="width:270px;height:80px;display:block;margin:0 auto">'+
+            '<div style="font-size:13px;font-weight:700;letter-spacing:2px;margin-top:2px">'+esc(d.ean)+'</div>'+
+          '</div>' : '')+
 
         '</div>'+
       '</div>'+
@@ -638,7 +638,7 @@ function tnGeneratePDF(qtdEtiquetas) {
         try {
           var svgEl = document.createElementNS('http://www.w3.org/2000/svg','svg');
           document.body.appendChild(svgEl);
-          JsBarcode(svgEl, d.ean, { format: d.ean.length===8?'EAN8':'EAN13', width:2, height:60, displayValue:false, margin:2, background:'#ffffff' });
+          JsBarcode(svgEl, d.ean, { format: d.ean.length===8?'EAN8':'EAN13', width:4, height:140, displayValue:false, margin:30, background:'#ffffff' });
           var svgURL = URL.createObjectURL(new Blob([new XMLSerializer().serializeToString(svgEl)], {type:'image/svg+xml;charset=utf-8'}));
           var bcImg = new Image();
           await new Promise(function(res) { bcImg.onload = res; bcImg.onerror = res; bcImg.src = svgURL; });

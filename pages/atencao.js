@@ -7,7 +7,7 @@
 // Esta página grava SÓ em /atencaoContas/<id>.json. Nunca em /data.json.
 
 var AT_DIAS_META = 60, AT_DIAS_ALERTA = 30;
-var _atFull = null, _atContas = null, _atOrd = 'zerado', _atEditId = null, _atCarregando = false;
+var _atProxFull = null, _atFull = null, _atContas = null, _atOrd = 'zerado', _atEditId = null, _atCarregando = false;
 var AT_SEM = ['domingo','segunda','terça','quarta','quinta','sexta','sábado'];
 
 function atEsc(s) { return String(s == null ? '' : s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;'); }
@@ -62,6 +62,13 @@ function atCss() {
     '.at-form label{font-size:11px;color:var(--a-sub);font-weight:600;display:grid;gap:3px}',
     '.at-form input,.at-form select{font:inherit;padding:6px 8px;border:1px solid var(--a-bd);border-radius:7px;background:rgba(15,23,42,.6);color:var(--a-tx)}',
     '.at-duas{display:grid;grid-template-columns:1fr 1fr;gap:6px}',
+    '.at-dirc{display:flex;flex-direction:column;gap:12px;min-height:0}.at-dirc>.at-card:last-child{flex:1}',
+    '.at-pf{background:linear-gradient(135deg,rgba(59,130,246,.32),rgba(15,23,42,.62));border-color:rgba(96,165,250,.45)}',
+    '.at-pf-top{display:flex;justify-content:space-between;align-items:flex-start;gap:8px}',
+    '.at-pf-lb{font-size:11px;font-weight:700;color:var(--a-sub);text-transform:uppercase;letter-spacing:.05em}',
+    '.at-pf-dt{font-size:20px;font-weight:800;color:#fff;margin-top:2px}.at-pf-dt small{font-size:12px;font-weight:600;color:var(--a-az2);margin-left:6px}',
+    '.at-pf-it{font-size:11px;color:#c7d6f5;margin-top:6px;line-height:1.5}',
+    '.at-pf.hoje .at-pf-dt small{color:var(--a-a)}',
     '@media(max-width:900px){.at{grid-template-columns:1fr;height:auto}}'
   ].join('\n');
   document.head.appendChild(st);
@@ -81,15 +88,32 @@ function atHtml() {
   var top = '<div class="at-card at-barra-top"><div class="at-ord"><span>Ordenar Full:</span>' +
     [['vendas','Mais vendas'],['zerado','Zerado'],['saudavel','Saudável']].map(function(o){
       return '<button class="' + (_atOrd === o[0] ? 'on' : '') + '" onclick="atOrdenar(\'' + o[0] + '\')">' + o[1] + '</button>'; }).join('') +
-    '</div><span class="at-upd">' + (f && f.data ? 'Full atualizado em <b>' + atFmtD(atData(f.data)) + '</b> · para atualizar, peça ao Claude' : (f === null ? 'Carregando…' : 'Full ainda sem dados')) + '</span></div>';
+    '</div><span class="at-upd">' + (f && f.data ? 'Full atualizado em <b>' + atFmtD(atData(f.data)) + '</b> · atualiza sozinho às 6h e às 18h' : (f === null ? 'Carregando…' : 'Full ainda sem dados')) + '</span></div>';
   var esq = '<div class="at-esq">' +
     '<div class="at-card">' + atBloco('📦 Full Mercado Livre', f && f.ml, f && f.obs && f.obs.ml) + '</div>' +
     '<div class="at-card">' + atBloco('📦 Full Shopee', f && f.shopee, f && f.obs && f.obs.shopee) + '</div></div>';
-  var dir = '<div class="at-card"><div class="at-cab"><span class="at-h2">💳 Contas e tarefas</span>' +
+  var dir = '<div class="at-dirc">' + atProxFullHtml() +
+    '<div class="at-card"><div class="at-cab"><span class="at-h2">💳 Contas e tarefas</span>' +
     '<button class="at-btn sec" onclick="atAbrirForm()">+ Nova</button></div>' +
     '<div id="at-form">' + (_atEditId !== null ? atFormHtml() : '') + '</div>' +
-    '<div class="at-lista">' + atListaHtml() + '</div></div>';
+    '<div class="at-lista">' + atListaHtml() + '</div></div></div>';
   return top + esq + dir;
+}
+
+// Card "Próximo Full": lê /tvFull.json (o mesmo que a TV usa; o Claude grava quando o usuário informa a data).
+function atProxFullHtml() {
+  var p = _atProxFull, d = p && p.data ? atData(p.data) : null;
+  if (!d || d < atHoje()) return '<div class="at-card at-pf"><div class="at-pf-lb">🚚 Próximo Full</div>' +
+    '<div class="at-pf-it">' + (p === null ? 'Carregando…' : 'Nenhum envio agendado. Avise o Claude a próxima data.') + '</div></div>';
+  var dias = Math.round((d - atHoje()) / 864e5);
+  var quando = dias === 0 ? 'hoje' : dias === 1 ? 'amanhã' : 'em ' + dias + ' dias';
+  var itens = (p.itens || []).map(function(i){ return atEsc(i.nome) + ' <b>' + atEsc(i.qtd) + (i.un ? ' ' + atEsc(i.un) : '') + '</b>'; }).join(' · ');
+  return '<div class="at-card at-pf' + (dias === 0 ? ' hoje' : '') + '"><div class="at-pf-top"><div>' +
+    '<div class="at-pf-lb">🚚 Próximo Full</div>' +
+    '<div class="at-pf-dt">' + AT_SEM[d.getDay()] + ', ' + atFmtD(d) + '<small>' + quando + '</small></div></div>' +
+    (p.canal ? '<span class="at-chip g">' + atEsc(p.canal) + '</span>' : '') + '</div>' +
+    (itens ? '<div class="at-pf-it">' + itens + '</div>' : '') +
+    (p.obs ? '<div class="at-pf-it">' + atEsc(p.obs) + '</div>' : '') + '</div>';
 }
 
 function atRender() { var r = document.getElementById('at-root'); if (r) r.innerHTML = atHtml(); }
@@ -99,10 +123,12 @@ function atCarregar() {
   var u = FIREBASE_URL;
   Promise.all([
     fetch(u + '/atencaoFull.json?x=' + Date.now()).then(function(r){ return r.json(); }).catch(function(){ return false; }),
-    fetch(u + '/atencaoContas.json?x=' + Date.now()).then(function(r){ return r.json(); }).catch(function(){ return undefined; })
+    fetch(u + '/atencaoContas.json?x=' + Date.now()).then(function(r){ return r.json(); }).catch(function(){ return undefined; }),
+    fetch(u + '/tvFull.json?x=' + Date.now()).then(function(r){ return r.json(); }).catch(function(){ return false; })
   ]).then(function(res) {
     _atCarregando = false;
     _atFull = res[0] || false;
+    _atProxFull = res[2] || false;
     if (res[1] !== undefined) _atContas = res[1] || {};
     // não re-renderiza com o formulário aberto (perderia o que está sendo digitado)
     if (_atEditId === null) atRender();

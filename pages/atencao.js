@@ -7,7 +7,7 @@
 // Esta página grava SÓ em /atencaoContas/<id>.json. Nunca em /data.json.
 
 var AT_DIAS_META = 60, AT_DIAS_ALERTA = 30;
-var _atProxFull = null, _atFull = null, _atContas = null, _atOrd = 'zerado', _atEditId = null, _atCarregando = false;
+var _atPed = null, _atProxFull = null, _atFull = null, _atContas = null, _atOrd = 'zerado', _atEditId = null, _atCarregando = false;
 var AT_SEM = ['domingo','segunda','terça','quarta','quinta','sexta','sábado'];
 
 function atEsc(s) { return String(s == null ? '' : s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;'); }
@@ -92,12 +92,28 @@ function atHtml() {
   var esq = '<div class="at-esq">' +
     '<div class="at-card">' + atBloco('📦 Full Mercado Livre', f && f.ml, f && f.obs && f.obs.ml) + '</div>' +
     '<div class="at-card">' + atBloco('📦 Full Shopee', f && f.shopee, f && f.obs && f.obs.shopee) + '</div></div>';
-  var dir = '<div class="at-dirc">' + atProxFullHtml() +
+  var dir = '<div class="at-dirc">' + atPedHojeHtml() + atProxFullHtml() +
     '<div class="at-card"><div class="at-cab"><span class="at-h2">💳 Contas e tarefas</span>' +
     '<button class="at-btn sec" onclick="atAbrirForm()">+ Nova</button></div>' +
     '<div id="at-form">' + (_atEditId !== null ? atFormHtml() : '') + '</div>' +
     '<div class="at-lista">' + atListaHtml() + '</div></div></div>';
   return top + esq + dir;
+}
+
+// Card "Pedidos hoje": lê /tvPedidos.json (gravado pelo tv-sync do UpSeller a cada 10 min, seg–sáb 8h–17h).
+function atPedHojeHtml() {
+  var p = _atPed, h = p && p.hoje, ok = h && p.diaRef === atIso(atHoje());
+  var hora = p && p.ts ? new Date(p.ts).toLocaleTimeString('pt-BR', { hour:'2-digit', minute:'2-digit' }) : '';
+  if (!ok) return '<div class="at-card at-pf"><div class="at-pf-lb">📊 Pedidos hoje</div>' +
+    '<div class="at-pf-it">' + (p === null ? 'Carregando…' : 'Aguardando a primeira leitura do dia.') + '</div></div>';
+  var parte = function(n, v){ return v ? n + ' <b>' + v + '</b>' : ''; };
+  var det = [parte('Shopee', h.shopee), parte('ML', h.mercado), parte('TikTok', h.tiktok)].filter(Boolean).join(' · ');
+  return '<div class="at-card at-pf"><div class="at-pf-top"><div>' +
+    '<div class="at-pf-lb">📊 Pedidos hoje</div>' +
+    '<div class="at-pf-dt">' + h.total + '<small>pedidos</small></div></div>' +
+    (h.full ? '<span class="at-chip g">' + h.full + ' do Full</span>' : '') + '</div>' +
+    (det ? '<div class="at-pf-it">' + det + '</div>' : '') +
+    '<div class="at-pf-it" style="opacity:.7">Atualizado às ' + hora + ' pelo UpSeller</div></div>';
 }
 
 // Card "Próximo Full": lê /tvFull.json (o mesmo que a TV usa; o Claude grava quando o usuário informa a data).
@@ -124,11 +140,13 @@ function atCarregar() {
   Promise.all([
     fetch(u + '/atencaoFull.json?x=' + Date.now()).then(function(r){ return r.json(); }).catch(function(){ return false; }),
     fetch(u + '/atencaoContas.json?x=' + Date.now()).then(function(r){ return r.json(); }).catch(function(){ return undefined; }),
-    fetch(u + '/tvFull.json?x=' + Date.now()).then(function(r){ return r.json(); }).catch(function(){ return false; })
+    fetch(u + '/tvFull.json?x=' + Date.now()).then(function(r){ return r.json(); }).catch(function(){ return false; }),
+    fetch(u + '/tvPedidos.json?x=' + Date.now()).then(function(r){ return r.json(); }).catch(function(){ return false; })
   ]).then(function(res) {
     _atCarregando = false;
     _atFull = res[0] || false;
     _atProxFull = res[2] || false;
+    _atPed = res[3] || false;
     if (res[1] !== undefined) _atContas = res[1] || {};
     // não re-renderiza com o formulário aberto (perderia o que está sendo digitado)
     if (_atEditId === null) atRender();

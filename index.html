@@ -375,6 +375,11 @@ body { font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif; b
 .tv-aviso.erro { background:rgba(251,113,133,.12); border-color:rgba(251,113,133,.45); border-left-color:#fb7185; color:#fecdd3; }
 .tv-sub { font-size:1.35vh; font-weight:700; color:#8b94b8; text-transform:uppercase; letter-spacing:0.06em; margin-bottom:0.8vh; }
 .tv-sub b { color:#fda4af; margin-left:0.3vw; }
+.tv-fixas { background:rgba(52,211,153,.10); border:1px solid rgba(52,211,153,.45); border-left:0.5vh solid #34d399;
+  border-radius:12px; padding:1.2vh 0.9vw 0.4vh; }
+.tv-fixas .tv-sub { color:#6ee7b7; }
+.tv-fixas .tv-linha { background:rgba(52,211,153,.14); }
+.tv-fixas .tv-linha > span:last-child { color:#a7f3d0; }
 .tv-zerados { display:grid; grid-template-columns:1fr 1fr; gap:0.6vh 0.6vw; }
 .tv-zerado { display:block; background:#2f3552; border-radius:8px; padding:0.7vh 0.6vw;
   font-size:1.5vh; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; border-left:3px solid #fb7185; }
@@ -1953,7 +1958,7 @@ function deleteTarefa(setor, i) {
 var _tvRelogio    = null;
 var _tvPollTimer  = null;
 var _tvExtraTimer = null;
-var _tvExtra      = { pedidos: null, full: null };
+var _tvExtra      = { pedidos: null, full: null, fixas: null };
 var TV_EXTRA_SEG  = 60;         // releitura de /tvPedidos e /tvFull
 var TV_VELHO_MIN  = 25;         // acima disso o selo "Atualizado" fica amarelo
 var TV_PLATS = [
@@ -1971,9 +1976,10 @@ function tvBuscarExtras() {
       .then(function(r){ return r.ok ? r.json() : undefined; })
       .catch(function(){ return undefined; });
   }
-  return Promise.all([ler('tvPedidos'), ler('tvFull')]).then(function(res) {
+  return Promise.all([ler('tvPedidos'), ler('tvFull'), ler('tvTarefasFixas')]).then(function(res) {
     if (res[0] !== undefined) _tvExtra.pedidos = res[0];
     if (res[1] !== undefined) _tvExtra.full    = res[1];
+    if (res[2] !== undefined) _tvExtra.fixas   = res[2];
     tvAtualizarDados();
   });
 }
@@ -2039,12 +2045,24 @@ function tvAvisoFalha() {
   return partes.length ? '<div class="tv-aviso erro">' + partes.join(' e ') + '</div>' : '';
 }
 
-// Quadro Avisos: so avisos dos pedidos (as tarefas sairam da TV em 16/11/2026)
+// Tarefas fixas (responsaveis) lidas de /tvTarefasFixas.json: [{tarefa, resp}] (03/12/2026)
+function tvTarefasFixas() {
+  var f = _tvExtra.fixas;
+  var L = Array.isArray(f) ? f : (f && typeof f === 'object' ? Object.values(f) : []);
+  L = L.filter(function(t){ return t && t.tarefa; });
+  if (!L.length) return '';
+  return '<div class="tv-fixas"><div class="tv-sub">Tarefas fixas</div>' + L.map(function(t) {
+    return '<div class="tv-linha"><span>' + esc(t.tarefa) + '</span><span>' + esc(t.resp || '') + '</span></div>';
+  }).join('') + '</div>';
+}
+
+// Quadro Avisos e tarefas: avisos dos pedidos + tarefas fixas
 function tvRenderTarefas() {
   var box = document.getElementById('tvTarefas');
   if (!box) return;
-  var html = tvAvisoPrazo() + tvAvisoFalha();
-  box.innerHTML = html || '<div class="tv-vazio">Nenhum aviso</div>';
+  var avisos = tvAvisoPrazo() + tvAvisoFalha();
+  var fixas = tvTarefasFixas();
+  box.innerHTML = (avisos || (fixas ? '' : '<div class="tv-vazio">Nenhum aviso</div>')) + fixas;
 }
 
 function tvRenderFull() {
@@ -2123,7 +2141,7 @@ function tvPainelHTML() {
     '</div>' +
     '<div class="tv-pedidos" id="tvPedidos"></div>' +
     '<div class="tv-baixo">' +
-      '<div class="tv-box"><h2><span class="tv-dot" style="--c:#fbbf24"></span>Avisos</h2><div id="tvTarefas"></div></div>' +
+      '<div class="tv-box"><h2><span class="tv-dot" style="--c:#fbbf24"></span>Avisos e tarefas</h2><div id="tvTarefas"></div></div>' +
       '<div class="tv-box"><h2><span class="tv-dot" style="--c:#60a5fa"></span>Full a enviar</h2><div id="tvFull"></div></div>' +
       '<div class="tv-box"><h2><span class="tv-dot" style="--c:#fb7185"></span>Repor estoque</h2><div id="tvRepor"></div></div>' +
     '</div>' +

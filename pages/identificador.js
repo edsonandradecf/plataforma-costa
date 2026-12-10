@@ -55,9 +55,11 @@ function idfCodigo(tipo, p, qtd) {
   var pre = tipo === 'mp' ? 'M' : tipo === 'pa' ? 'P' : 'I';
   var tam = '';
   if (tipo === 'pa') { var m = String(p.sku || '').match(/(\d+)$/); tam = m ? m[1] : ''; }
-  var q = String(qtd || '').trim().replace('.', ',');
+  // Unidade "VARIÁVEL": a quantidade muda sempre; o Michael estima pela foto em %. O código termina em "-V".
+  var q = _idf.un === 'VARIÁVEL' ? 'V' : String(qtd || '').trim().replace('.', ',');
   return pre + idfLetras(tipo, p) + tam + '-' + (q || '?');
 }
+function idfVariavel() { return _idf.un === 'VARIÁVEL'; }
 
 function idfTipoNome(tipo, maiusc) {
   var n = tipo === 'mp' ? 'Matéria prima' : tipo === 'pa' ? 'Produto acabado' : 'Insumo';
@@ -85,7 +87,8 @@ function idfPapelHTML() {
   var cod = idfCodigo(tipo, p, _idf.qtd), partes = cod.split('-');
   var hoje = new Date().toLocaleDateString('pt-BR');
   var quem = (state.currentUser && state.currentUser.login) || '';
-  var desc = idfTipoNome(tipo) + ': <b>' + esc(p.nome) + '</b> — <b>' + esc(_idf.qtd || '—') + ' ' + esc((_idf.un || '').toLowerCase()) + '</b>';
+  var desc = idfTipoNome(tipo) + ': <b>' + esc(p.nome) + '</b> — <b>' +
+    (idfVariavel() ? 'quantidade variável' : esc(_idf.qtd || '—') + ' ' + esc((_idf.un || '').toLowerCase())) + '</b>';
   if (_idf.fmt === 'etq') {
     // 10x15 em pé: código em duas linhas enormes ("MC" em cima, "500" embaixo)
     var a = idfCabe(partes[0], 90, 95), b = idfCabe(partes[1], 90, 95), k = Math.min(1, 112 / (a + b));
@@ -128,7 +131,7 @@ function renderIdentificador() {
     .sort(function (a, b) { return String(a.p.nome).localeCompare(String(b.p.nome), 'pt-BR'); });
   var lbl = function (t) { return '<div style="font-size:.75rem;color:var(--text2);margin:14px 0 6px;font-weight:600;text-transform:uppercase;letter-spacing:.04em">' + t + '</div>'; };
   var campo = 'width:100%;padding:.7rem .9rem;border:0.5px solid var(--border2);border-radius:9px;background:var(--input-bg);color:var(--text);font-size:1rem;outline:none';
-  var uns = ['SACOS', 'CAIXAS', 'FARDOS', 'UNIDADES', 'KG', 'TAMBORES', 'GALÕES', 'PACOTES', 'ROLOS'];
+  var uns = ['SACOS', 'CAIXAS', 'FARDOS', 'UNIDADES', 'KG', 'TAMBORES', 'GALÕES', 'PACOTES', 'ROLOS', 'VARIÁVEL'];
 
   var html =
     '<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(290px,1fr));gap:20px;align-items:start">' +
@@ -151,7 +154,7 @@ function renderIdentificador() {
         '</select>' +
         lbl('4. Quantidade no pallet') +
         '<div style="display:grid;grid-template-columns:1fr 1.1fr;gap:8px">' +
-          '<input type="number" inputmode="decimal" min="0" placeholder="Ex.: 40" value="' + esc(_idf.qtd) + '" style="' + campo + '" oninput="_idf.qtd=this.value;idfAtualiza()">' +
+          '<input id="idf-qtd" type="number" inputmode="decimal" min="0" placeholder="Ex.: 40" value="' + esc(_idf.qtd) + '" style="' + campo + '" oninput="_idf.qtd=this.value;idfAtualiza()">' +
           '<select style="' + campo + '" onchange="_idf.un=this.value;idfAtualiza()"><option value="">Unidade…</option>' +
             uns.map(function (u) { return '<option' + (_idf.un === u ? ' selected' : '') + '>' + u + '</option>'; }).join('') +
           '</select>' +
@@ -161,7 +164,7 @@ function renderIdentificador() {
       '</div>' +
       '<div style="margin-top:12px;font-size:.8rem;color:var(--text2);line-height:1.55;padding:12px 14px;border-radius:12px;background:var(--bg3);border:0.5px solid var(--border2)">' +
         'Como ler o código: <b>MC-500</b> = <b>M</b>atéria prima · <b>C</b>hia · <b>500</b> (quantidade).<br>' +
-        '<b>PC1-40</b> = <b>P</b>roduto acabado · <b>C</b>hia · <b>1</b> kg · <b>40</b>. <b>I</b> = insumo (ex.: <b>ICO3-12</b> caixa óleo 3 L).' +
+        '<b>PC1-40</b> = <b>P</b>roduto acabado · <b>C</b>hia · <b>1</b> kg · <b>40</b>. <b>I</b> = insumo (ex.: <b>ICO3-12</b> caixa óleo 3 L).<br><b>-V</b> no fim (unidade Variável) = quantidade que muda sempre; o Michael estima pela foto em %.' +
       '</div>' +
     '</div>' +
     '<div>' +
@@ -188,7 +191,9 @@ function idfAtualiza() {
   var t = document.getElementById('idf-prevtit');
   if (t) t.textContent = _idf.fmt === 'etq' ? 'Como a etiqueta vai sair (10 × 15 cm, em pé)' : 'Como a folha vai sair (A4 deitada)';
   var b = document.getElementById('idf-imp');
-  if (b) b.disabled = !(idfItem() && _idf.qtd && Number(String(_idf.qtd).replace(',', '.')) > 0 && _idf.un);
+  if (b) b.disabled = !(idfItem() && _idf.un && (idfVariavel() || (_idf.qtd && Number(String(_idf.qtd).replace(',', '.')) > 0)));
+  var q = document.getElementById('idf-qtd');
+  if (q) { q.disabled = idfVariavel(); q.placeholder = idfVariavel() ? 'Variável' : 'Ex.: 40'; if (idfVariavel()) q.value = ''; }
 }
 
 function idfImprimir() {

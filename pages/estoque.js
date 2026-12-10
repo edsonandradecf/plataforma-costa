@@ -125,12 +125,14 @@ function renderEstoque() {
       tabBtn('acabado',      '📦 Produto Acabado',  isPa)  +
       tabBtn('insumos',      '🧴 Insumos',          isIns) +
       tabBtn('movimentacao', '↕ Entrada / Saída',   isMov) +
+      tabBtn('identificador','🏷️ Gerar Identificador', tab === 'identificador') +
     '</div>';
 
   if (isMp)    return tabBar + renderEstoqueLista();
   if (isPa)    return tabBar + renderEstoqueAcabado();
   if (isIns)   return tabBar + renderEstoqueInsumos();
   if (isMov)   return tabBar + renderEstoqueMovimentacao();
+  if (tab === 'identificador') return tabBar + (typeof renderIdentificador === 'function' ? renderIdentificador() : '<div class="empty-state"><p>Não carregou. Atualize a página (Ctrl+F5).</p></div>');
   if (isHist)  return tabBar + (estoqueLiberado() ? renderEstoqueHistorico() : '<div class="empty-state">'+iconEmpty()+'<p>Acesso restrito.</p></div>');
   if (isCust)  return tabBar + (estoqueLiberado() ? renderEstoqueCusto() : '<div class="empty-state">'+iconEmpty()+'<p>Acesso restrito.</p></div>');
   return tabBar + renderEstoqueLista();

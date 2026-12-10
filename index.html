@@ -158,6 +158,46 @@ body { font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif; b
 .theme-toggle:hover { border-color: var(--blue); color: var(--blue); }
 .page-content { padding: 1.75rem; }
 
+/* CELULAR: menu lateral vira 2 botões embaixo (Menu e Câmera) */
+.mob-bar, .mob-sheet, .mob-veu { display: none; }
+@media (max-width: 768px) {
+  .sidebar { display: none !important; }
+  .main, .main.sidebar-collapsed { margin-left: 0 !important; }
+  .topbar { padding: 0.7rem 1rem; padding-top: calc(0.7rem + env(safe-area-inset-top)); }
+  .topbar h1 { font-size: 1.02rem; }
+  #app-theme-btn { display: none; }
+  .page-content { padding: 1rem 0.85rem calc(98px + env(safe-area-inset-bottom)); }
+  .mob-bar { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; position: fixed; left: 0; right: 0; bottom: 0; z-index: 900;
+    padding: 10px 14px calc(12px + env(safe-area-inset-bottom)); background: var(--mob-bg); border-top: 0.5px solid var(--border);
+    box-shadow: 0 -6px 18px rgba(15,23,42,0.07); backdrop-filter: blur(20px); -webkit-backdrop-filter: blur(20px); }
+  .mob-bt { display: flex; align-items: center; justify-content: center; gap: 9px; height: 54px; border-radius: 15px; border: none;
+    font-size: 1rem; font-weight: 700; cursor: pointer; -webkit-tap-highlight-color: transparent; font-family: inherit; }
+  .mob-bt svg { width: 22px; height: 22px; }
+  .mob-bt.menu { background: var(--mob-btn); color: var(--text); }
+  .mob-bt.menu.on { background: rgba(37,99,235,0.14); color: var(--blue); }
+  .mob-bt.cam { background: var(--green); color: #fff; }
+  .mob-veu.on { display: block; position: fixed; inset: 0; background: rgba(15,23,42,0.38); z-index: 880; }
+  .mob-sheet.on { display: block; position: fixed; left: 0; right: 0; bottom: calc(76px + env(safe-area-inset-bottom)); z-index: 890;
+    background: var(--mob-sheet); border-radius: 22px 22px 0 0; padding: 10px 14px 14px; max-height: 78vh; overflow-y: auto;
+    box-shadow: 0 -10px 30px rgba(15,23,42,0.18); }
+  .mob-puxa { width: 42px; height: 5px; border-radius: 3px; background: var(--border2); margin: 0 auto 10px; }
+  .mob-user { display: flex; align-items: center; gap: 10px; padding: 4px 2px 12px; border-bottom: 0.5px solid var(--border); margin-bottom: 10px; }
+  .mob-av { width: 36px; height: 36px; border-radius: 50%; background: rgba(37,99,235,0.12); color: var(--blue); display: flex; align-items: center; justify-content: center; font-weight: 800; }
+  .mob-user b { display: block; font-size: 0.9rem; color: var(--text); } .mob-user span { font-size: 0.72rem; color: var(--text3); }
+  .mob-grade { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+  .mob-it { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 6px; min-height: 74px; border-radius: 13px;
+    background: var(--mob-btn); font-size: 0.72rem; font-weight: 600; color: var(--text2); text-align: center; padding: 6px 4px; line-height: 1.15; cursor: pointer; }
+  .mob-it svg { width: 22px; height: 22px; }
+  .mob-it.at { background: rgba(37,99,235,0.12); color: var(--blue); outline: 1.5px solid rgba(37,99,235,0.35); }
+  .mob-sep { grid-column: 1 / -1; font-size: 0.62rem; font-weight: 800; letter-spacing: 1px; text-transform: uppercase; color: var(--text3); margin: 6px 2px 0; }
+  .mob-rod { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 8px; margin-top: 12px; }
+  .mob-rod button { height: 42px; border-radius: 11px; border: 0.5px solid var(--border2); background: var(--mob-btn); font-size: 0.8rem; font-weight: 600; color: var(--text2); font-family: inherit; }
+  .mob-rod .bk { color: var(--green); background: rgba(26,138,74,0.08); border-color: rgba(26,138,74,0.2); }
+  body.mob-aberto { overflow: hidden; }
+}
+:root { --mob-bg: rgba(255,255,255,0.94); --mob-sheet: #ffffff; --mob-btn: #eef2f8; }
+[data-theme="dark"] { --mob-bg: rgba(18,22,32,0.94); --mob-sheet: #171c28; --mob-btn: rgba(255,255,255,0.07); }
+
 /* CARDS */
 .card { background: var(--card); backdrop-filter: blur(20px); -webkit-backdrop-filter: blur(20px); border: 0.5px solid var(--border); border-radius: 12px; padding: 1.25rem; box-shadow: var(--shadow); }
 .card-header { display: flex; align-items: center; justify-content: space-between; margin-bottom: 1.25rem; }
@@ -442,6 +482,13 @@ body { font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif; b
       </div>
       <div class="page-content" id="page-content"></div>
     </div>
+  </div>
+  <!-- CELULAR: menu de baixo -->
+  <div class="mob-veu" id="mob-veu" onclick="mobMenu(false)"></div>
+  <div class="mob-sheet" id="mob-sheet"></div>
+  <div class="mob-bar">
+    <button class="mob-bt menu" id="mob-bt-menu" onclick="mobMenu()"></button>
+    <button class="mob-bt cam" onclick="mobMenu(false);navigate('fotoestoque')"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linejoin="round"><path d="M4 8h3l2-3h6l2 3h3v11H4z"/><circle cx="12" cy="13" r="3.6"/></svg>Câmera</button>
   </div>
 </div>
 
@@ -1160,6 +1207,7 @@ function buildSidebar() {
   if (!nav) return;
   nav.innerHTML = '';
   const pages = state.currentUser.role === 'admin' ? getPagesAdmin() : getPagesLimited();
+  mobMontar(pages);
   pages.forEach(p => {
     if (p.id === '__sep__') {
       const sep = document.createElement('div');
@@ -1183,6 +1231,44 @@ function buildSidebar() {
   const collapsed = document.querySelector('.sidebar').classList.contains('collapsed');
   const logoutBtn = document.getElementById('btn-logout-el');
   if (logoutBtn) logoutBtn.textContent = collapsed ? '<-' : 'Sair';
+}
+
+// --- CELULAR: folha do menu (abre por baixo) -----------------------------------
+var _mobAberto = false;
+function mobMenu(abrir) {
+  _mobAberto = (typeof abrir === 'boolean') ? abrir : !_mobAberto;
+  var sh = document.getElementById('mob-sheet'), veu = document.getElementById('mob-veu');
+  if (sh) sh.classList.toggle('on', _mobAberto);
+  if (veu) veu.classList.toggle('on', _mobAberto);
+  document.body.classList.toggle('mob-aberto', _mobAberto);
+  mobBotaoMenu();
+}
+function mobBotaoMenu() {
+  var b = document.getElementById('mob-bt-menu');
+  if (!b) return;
+  b.classList.toggle('on', _mobAberto);
+  b.innerHTML = _mobAberto
+    ? '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><line x1="6" y1="6" x2="18" y2="18"/><line x1="18" y1="6" x2="6" y2="18"/></svg>Fechar'
+    : '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><line x1="4" y1="7" x2="20" y2="7"/><line x1="4" y1="12" x2="20" y2="12"/><line x1="4" y1="17" x2="20" y2="17"/></svg>Menu';
+}
+function mobMontar(pages) {
+  var sh = document.getElementById('mob-sheet');
+  if (!sh || !state.currentUser) return;
+  var u = state.currentUser, escuro = document.documentElement.getAttribute('data-theme') === 'dark';
+  var h = '<div class="mob-puxa"></div>' +
+    '<div class="mob-user"><div class="mob-av">' + esc(String(u.login || '?').charAt(0).toUpperCase()) + '</div>' +
+    '<div><b>' + esc(u.login) + '</b><span>' + (u.role === 'admin' ? 'Admin' : esc(u.role || '')) + '</span></div></div>' +
+    '<div class="mob-grade">';
+  pages.forEach(function(p) {
+    if (p.id === '__sep__') { h += '<div class="mob-sep">Admin</div>'; return; }
+    h += '<div class="mob-it' + (state.currentPage === p.id ? ' at' : '') + '" onclick="mobMenu(false);navigate(\'' + p.id + '\')">' + p.icon + '<span>' + esc(p.label) + '</span></div>';
+  });
+  h += '</div><div class="mob-rod">' +
+    '<button onclick="toggleTheme();mobMontar(state.currentUser.role===\'admin\'?getPagesAdmin():getPagesLimited())">' + (escuro ? '☀️ Claro' : '🌙 Escuro') + '</button>' +
+    '<button class="bk" onclick="mobMenu(false);exportarDados()">⬇ Backup</button>' +
+    '<button onclick="mobMenu(false);doLogout()">Sair</button></div>';
+  sh.innerHTML = h;
+  mobBotaoMenu();
 }
 
 function toggleSidebar() {

@@ -1135,6 +1135,7 @@ function getPagesAdmin() {
     { id: 'tv',         label: 'TV',                    icon: iconTV() },
     { id: 'compras',    label: 'Compras',               icon: iconCart() },
     { id: 'estoque',    label: 'Estoque',               icon: iconEstoque() },
+    { id: 'fotoestoque', label: 'Estoque por foto',     icon: iconCamera() },
     { id: 'ponto',      label: 'Ponto Virtual',         icon: iconPonto() },
     { id: 'mural',      label: 'Mural',                 icon: iconMural() },
     { id: 'etiquetas',  label: 'Gerador de Etiquetas',  icon: iconLabel() },
@@ -1303,7 +1304,7 @@ async function renovarTokens() {
 
 function renderPage() {
   if (!state.currentUser) return;
-  var titles = { inicio:'Início', tarefas:'Tarefas', tv:'TV', compras:'Compras', estoque:'Estoque', ponto:'Ponto Virtual', mural:'Mural', etiquetas:'Gerador de Etiquetas', tabnutri:'Tabela Nutricional', produtos:'Produtos', marketplaces:'Marketplaces', margemviva:'Radar', precificacao:'Precificação', atencao:'Atenção', logs:'Logs', financeiro:'Financeiro' };
+  var titles = { inicio:'Início', tarefas:'Tarefas', tv:'TV', compras:'Compras', estoque:'Estoque', fotoestoque:'Estoque por foto', ponto:'Ponto Virtual', mural:'Mural', etiquetas:'Gerador de Etiquetas', tabnutri:'Tabela Nutricional', produtos:'Produtos', marketplaces:'Marketplaces', margemviva:'Radar', precificacao:'Precificação', atencao:'Atenção', logs:'Logs', financeiro:'Financeiro' };
   var titleEl = document.getElementById('page-title');
   if (titleEl) titleEl.textContent = titles[state.currentPage] || '';
   var c = document.getElementById('page-content');
@@ -1321,6 +1322,10 @@ function renderPage() {
   if (pg === 'etiquetas') { c.innerHTML = renderEtiquetas(); return; }
   if (pg === 'tabnutri')  { c.innerHTML = renderTabNutri(); setupTabNutri(); return; }
   if (pg === 'estoque')   { c.innerHTML = renderEstoque(); setupEstoque(); return; }
+  if (pg === 'fotoestoque') {
+    if (typeof renderFotoEstoque !== 'function') { c.innerHTML = '<div class="empty-state">' + iconEmpty() + '<p>O módulo Estoque por foto não carregou (pages/fotoestoque.js).</p></div>'; return; }
+    c.innerHTML = renderFotoEstoque(); return;
+  }
   if (pg === 'produtos')      { c.innerHTML = renderProdutos(); return; }
   if (pg === 'marketplaces')  { c.innerHTML = renderMarketplaces(); return; }
   if (pg === 'margemviva')    { c.innerHTML = (state.currentUser.role === 'admin' ? renderMargemViva() : '<div class="empty-state">' + iconEmpty() + '<p>Acesso restrito a administradores.</p></div>'); return; }
@@ -1367,7 +1372,7 @@ window.addEventListener('popstate', function(e) {
 function pageFromHash() {
   var hash = window.location.hash.replace('#', '').trim();
   // Lista de páginas válidas
-  var valid = ['inicio','tarefas','tv','compras','estoque','ponto','mural','etiquetas','tabnutri','produtos','marketplaces','margemviva','precificacao','atencao','logs','financeiro'];
+  var valid = ['inicio','tarefas','tv','compras','estoque','fotoestoque','ponto','mural','etiquetas','tabnutri','produtos','marketplaces','margemviva','precificacao','atencao','logs','financeiro'];
   return valid.indexOf(hash) !== -1 ? hash : 'inicio';
 }
 
@@ -3051,6 +3056,7 @@ function iconTabNutri() { return `<svg viewBox="0 0 24 24" fill="none" stroke="c
 function iconVendas() { return `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="12" y1="1" x2="12" y2="23"/><path d="M17 5H9.5a3.5 3.5 0 0 0 0 7h5a3.5 3.5 0 0 1 0 7H6"/></svg>`; }
 function iconFinanceiro() { return `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="2" y="3" width="20" height="14" rx="2"/><path d="M8 21h8M12 17v4"/><path d="M12 11v-4M9 9h6M9 13h6"/></svg>`; }
 function iconAtencao() { return `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"/><line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg>`; }
+function iconCamera() { return `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z"/><circle cx="12" cy="13" r="4"/></svg>`; }
 function iconEmpty() { return `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><circle cx="12" cy="12" r="10"/><line x1="8" y1="12" x2="16" y2="12"/></svg>`; }
 
 /* ════════════ FINANCEIRO ════════════════════════════════════════ */
@@ -3693,6 +3699,7 @@ var _mktsMesSel  = ''; // mês independente
 <script src="pages/radar.js?v=2"></script>
 <script src="pages/precificacao.js?v=3"></script>
 <script src="pages/atencao.js?v=5"></script>
+<script src="pages/fotoestoque.js?v=1"></script>
 <script>
 // Remove Service Worker completamente
 if ('serviceWorker' in navigator) {

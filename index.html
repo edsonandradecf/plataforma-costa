@@ -167,6 +167,22 @@ body { font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif; b
   .topbar h1 { font-size: 1.02rem; }
   #app-theme-btn { display: none; }
   .page-content { padding: 1rem 0.85rem calc(98px + env(safe-area-inset-bottom)); }
+  /* o conteúdo não pode alargar a tela: o que for largo (tabelas) rola dentro do card */
+  .main { min-width: 0; width: 100%; }
+  .card { overflow-x: auto; -webkit-overflow-scrolling: touch; }
+  /* Início: números em 2 colunas; quadros lado a lado viram um embaixo do outro */
+  .stats-grid { grid-template-columns: 1fr 1fr !important; gap: 10px !important; }
+  .stat-card { padding: 0.85rem !important; }
+  #page-content [style*="grid-template-columns"]:has(> .card) { grid-template-columns: 1fr !important; }
+  /* Tarefas: linha 1 = marcador + texto + apagar; linha 2 = etiquetas (quem, quando) */
+  .task-item { flex-wrap: wrap; row-gap: 6px; padding: 0.75rem 0.85rem; }
+  .task-item > * { order: 4; }
+  .task-item > :first-child { order: 1; }
+  .task-item .task-text { order: 2; flex: 1 1 calc(100% - 70px); min-width: 0; }
+  .task-item .task-delete { order: 3; }
+  .task-item .task-meta, .task-item .task-badge { white-space: normal; }
+  .modal-overlay { padding: 0.5rem; align-items: flex-end; }
+  .modal { padding: 1.2rem; border-radius: 18px 18px 12px 12px; max-height: 92vh; overflow-y: auto; }
   .mob-bar { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; position: fixed; left: 0; right: 0; bottom: 0; z-index: 900;
     padding: 10px 14px calc(12px + env(safe-area-inset-bottom)); background: var(--mob-bg); border-top: 0.5px solid var(--border);
     box-shadow: 0 -6px 18px rgba(15,23,42,0.07); backdrop-filter: blur(20px); -webkit-backdrop-filter: blur(20px); }
@@ -188,6 +204,7 @@ body { font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif; b
   .mob-it { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 6px; min-height: 74px; border-radius: 13px;
     background: var(--mob-btn); font-size: 0.72rem; font-weight: 600; color: var(--text2); text-align: center; padding: 6px 4px; line-height: 1.15; cursor: pointer; }
   .mob-it svg { width: 22px; height: 22px; }
+  .mob-emo { font-style: normal; font-size: 1.45rem; line-height: 1; }
   .mob-it.at { background: rgba(37,99,235,0.12); color: var(--blue); outline: 1.5px solid rgba(37,99,235,0.35); }
   .mob-sep { grid-column: 1 / -1; font-size: 0.62rem; font-weight: 800; letter-spacing: 1px; text-transform: uppercase; color: var(--text3); margin: 6px 2px 0; }
   .mob-rod { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 8px; margin-top: 12px; }
@@ -1235,6 +1252,8 @@ function buildSidebar() {
 
 // --- CELULAR: folha do menu (abre por baixo) -----------------------------------
 var _mobAberto = false;
+var MOB_EMOJI = { inicio:'🏠', tarefas:'✅', tv:'📺', compras:'🛒', estoque:'📦', fotoestoque:'📷', ponto:'⏰', mural:'📌', etiquetas:'🏷️',
+  tabnutri:'🥗', atencao:'⚠️', produtos:'🧺', marketplaces:'🏪', margemviva:'📡', precificacao:'🧮', financeiro:'💰', logs:'📜' };
 function mobMenu(abrir) {
   _mobAberto = (typeof abrir === 'boolean') ? abrir : !_mobAberto;
   var sh = document.getElementById('mob-sheet'), veu = document.getElementById('mob-veu');
@@ -1261,7 +1280,8 @@ function mobMontar(pages) {
     '<div class="mob-grade">';
   pages.forEach(function(p) {
     if (p.id === '__sep__') { h += '<div class="mob-sep">Admin</div>'; return; }
-    h += '<div class="mob-it' + (state.currentPage === p.id ? ' at' : '') + '" onclick="mobMenu(false);navigate(\'' + p.id + '\')">' + p.icon + '<span>' + esc(p.label) + '</span></div>';
+    var emo = MOB_EMOJI[p.id] ? '<i class="mob-emo">' + MOB_EMOJI[p.id] + '</i>' : p.icon;
+    h += '<div class="mob-it' + (state.currentPage === p.id ? ' at' : '') + '" onclick="mobMenu(false);navigate(\'' + p.id + '\')">' + emo + '<span>' + esc(p.label) + '</span></div>';
   });
   h += '</div><div class="mob-rod">' +
     '<button onclick="toggleTheme();mobMontar(state.currentUser.role===\'admin\'?getPagesAdmin():getPagesLimited())">' + (escuro ? '☀️ Claro' : '🌙 Escuro') + '</button>' +

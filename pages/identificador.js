@@ -46,7 +46,9 @@ function idfLetras(tipo, p, usadas) {
   var cod = pal.map(function (w) { return w[0]; }).join('').slice(0, 3);
   var ocupado = function (c) { return (usadas || []).indexOf(c) !== -1 || tab.some(function (x) { return x[1] === c; }); };
   for (var n = 1; ocupado(cod) && n < pal[0].length; n++) cod = pal[0].slice(0, n + 1) + pal.slice(1).map(function (w) { return w[0]; }).join('');
-  return cod;
+  // tamanho no nome entra no código, para "Pote de 500ml" e "Pote de 1Litro" não virarem os dois "P"
+  var num = (t.match(/(\d+)/) || [])[1];
+  return num ? cod + num : cod;
 }
 
 function idfCodigo(tipo, p, qtd) {

@@ -181,6 +181,9 @@ body { font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif; b
   .fin-tabs, #page-content [style*="display:flex"][style*="border-bottom"] { overflow-x: auto; flex-wrap: nowrap !important; scrollbar-width: none; }
   .fin-tabs > *, #page-content [style*="display:flex"][style*="border-bottom"] > button { flex-shrink: 0; }
   .at-card { overflow-x: auto; }
+  /* Formulários em linha (ex.: Registrar Movimentação): 2 campos por linha, o primeiro ocupa a linha toda */
+  #page-content .card > div[style*="display:grid"][style*="align-items:end"] { grid-template-columns: 1fr 1fr !important; }
+  #page-content .card > div[style*="display:grid"][style*="align-items:end"] > :first-child { grid-column: 1 / -1; }
   /* Tabelas: largura mínima para o nome não ficar espremido; o resto rola de lado dentro do card */
   #page-content .card table { min-width: 520px; }
   #page-content .card table th:first-child, #page-content .card table td:first-child { min-width: 150px; }

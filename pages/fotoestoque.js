@@ -9,7 +9,10 @@
 
 var FE_FIL = 5, FE_MOD = 3, FE_AND = 3, FE_PAL = 2;
 var _fe = { fluxo: null, passo: 0, fil: 1, mod: 1, verFil: 1, fotos: [], enviando: false, enviado: false,
-            mapa: null, leitura: null, carregando: false, erro: '', edCod: null, pendHoje: null, lidoEm: 0 };
+            mapa: null, leitura: null, carregando: false, erro: '', edCod: null, pendHoje: null, lidoEm: 0,
+            circ: null };
+// Circuito "Todos": F1M1, F1M2, ... F5M3, uma foto por módulo, enviada ao tocar em Próximo.
+// circ = { i, foto, iniciado, enviadas, enviando, falhas:[{fil,mod,img}], fim, erro }
 
 function feEsc(s) { return String(s == null ? '' : s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;'); }
 function feCod(f, m, a, p) { return 'F' + f + '-M' + m + '-A' + a + '-' + p; }
@@ -95,7 +98,16 @@ function feCss() {
     '.fe-ed input,.fe-ed select{min-height:44px;padding:8px 10px;border-radius:9px;border:1px solid rgba(127,140,155,.35);background:#fff;font-size:16px;color:#1e2d3d}',
     '.fe-ed .fe-lin{display:flex;gap:8px} .fe-ed .fe-lin>*{flex:1}',
     '.fe-obs{font-size:12.5px;background:rgba(186,117,23,.15);color:#7a4c0e;padding:8px 10px;border-radius:9px}',
-    '.fe-meta{font-size:11.5px;opacity:.7}'
+    '.fe-meta{font-size:11.5px;opacity:.7}',
+    '.fe-fin{min-height:38px;padding:0 12px;border-radius:10px;border:.5px solid var(--border);background:var(--input-bg);color:var(--text);font:700 13px inherit;cursor:pointer;white-space:nowrap}',
+    '.fe-prog{display:flex;flex-direction:column;gap:6px}',
+    '.fe-prog-l{display:flex;justify-content:space-between;font-size:13px;color:var(--text2)} .fe-prog-l b{color:var(--text)}',
+    '.fe-barra{height:6px;border-radius:99px;background:rgba(127,140,155,.2);overflow:hidden} .fe-barra i{display:block;height:100%;background:var(--green);border-radius:99px;transition:width .3s}',
+    '.fe-alvo{font-size:26px;font-weight:800;color:var(--text);text-align:center;margin:6px 0 0} .fe-alvo small{display:block;font-size:13px;font-weight:400;color:var(--text2)}',
+    '.fe-prev{border-radius:14px;overflow:hidden;background:#2b3440;aspect-ratio:4/3} .fe-prev img{width:100%;height:100%;object-fit:contain;display:block}',
+    '.fe-dois{display:grid;grid-template-columns:1fr 1.6fr;gap:8px}',
+    '.fe-dois .fe-btn{display:flex;align-items:center;justify-content:center;gap:6px}',
+    'label.fe-btn{display:flex;align-items:center;justify-content:center;gap:6px;cursor:pointer}'
   ].join('\n');
   document.head.appendChild(st);
 }
@@ -147,19 +159,23 @@ function feIr(passo) {
 }
 function feVoltar() {
   if (_fe.fluxo === 'foto' && _fe.passo === 4) return feIr(2);
+  if (_fe.fluxo === 'foto' && _fe.passo === 1) { _fe.fluxo = 'escolha'; return feIr(1); }
+  if (_fe.fluxo === 'circuito') return feCircFinalizar();
   feIr(Math.max(0, _fe.passo - 1));
 }
 
 function feHtml() {
   var f = _fe, total = f.fluxo === 'foto' ? 5 : f.fluxo === 'ver' ? 2 : 1;
-  var tit = f.passo === 0 ? 'Estoque por foto' : f.fluxo === 'ver' ? 'Mapa do estoque' : ['', 'Fileira', 'Módulo', 'Foto', 'Pronto'][f.passo];
+  var tit = f.passo === 0 ? 'Estoque por foto' : f.fluxo === 'ver' ? 'Mapa do estoque' : f.fluxo === 'escolha' ? 'Tirar foto' : f.fluxo === 'circuito' ? 'Todos os módulos' : ['', 'Fileira', 'Módulo', 'Foto', 'Pronto'][f.passo];
   var pontos = '';
   for (var i = 0; i < total; i++) pontos += '<i class="' + (i === f.passo ? 'on' : '') + '"></i>';
   var h = '<div class="card fe-app"><div class="fe-topo">' +
     '<button class="fe-voltar' + (f.passo === 0 ? ' off' : '') + '" onclick="feVoltar()" aria-label="Voltar">←</button>' +
-    '<b>' + tit + '</b><div class="fe-pontos">' + (total > 1 ? pontos : '') + '</div></div>';
+    '<b>' + tit + '</b>' + (f.fluxo === 'circuito' && f.circ && !f.circ.fim ? '<button class="fe-fin" onclick="feCircFinalizar()">Salvar e finalizar</button>' : '<div class="fe-pontos">' + (total > 1 ? pontos : '') + '</div>') + '</div>';
   if (f.passo === 0) h += feSlideInicio();
   else if (f.fluxo === 'ver') h += feSlideMapa();
+  else if (f.fluxo === 'escolha') h += feSlideEscolha();
+  else if (f.fluxo === 'circuito') h += feSlideCircuito();
   else if (f.passo === 1) h += feSlideFileira();
   else if (f.passo === 2) h += feSlideModulo();
   else if (f.passo === 3) h += feSlideFoto();
@@ -172,10 +188,123 @@ function feHtml() {
 
 function feSlideInicio() {
   return '<div class="fe-slide"><h2>O que você quer fazer?</h2>' +
-    '<button class="fe-grande pri" onclick="_fe.fluxo=\'foto\';feIr(1)"><span>📷</span>Tirar foto<small>Fotografar um módulo do porta-pallet</small></button>' +
+    '<button class="fe-grande pri" onclick="_fe.fluxo=\'escolha\';feIr(1)"><span>📷</span>Tirar foto<small>Fotografar um módulo do porta-pallet</small></button>' +
     '<button class="fe-grande sec" onclick="_fe.fluxo=\'ver\';feIr(1)"><span>👀</span>Visualizar<small>Ver e editar o que tem em cada lugar</small></button>' +
     (_fe.pendHoje ? '<div class="fe-dica">📨 ' + _fe.pendHoje + ' foto(s) esperando leitura. O Michael lê às <b>17:10</b>.</div>' : '') +
     '</div>';
+}
+
+function feSlideEscolha() {
+  return '<div class="fe-slide"><h2>O que você vai fotografar?</h2>' +
+    '<button class="fe-grande pri" onclick="feCircIniciar()"><span>🔁</span>Todos<small>Passa por todos os módulos, um atrás do outro</small></button>' +
+    '<button class="fe-grande sec" onclick="_fe.fluxo=\'foto\';feIr(1)"><span>🎯</span>Fileira específica<small>Escolher a fileira e o módulo</small></button>' +
+    '</div>';
+}
+
+// ---------------------------------------------------------------- circuito (Todos)
+var FE_CIRC_TOTAL = FE_FIL * FE_MOD;
+function feCircPos(i) { return { fil: Math.floor(i / FE_MOD) + 1, mod: (i % FE_MOD) + 1 }; }
+function feCircIniciar() {
+  _fe.circ = { i: 0, foto: null, iniciado: false, enviadas: 0, enviando: 0, falhas: [], fim: false, erro: '' };
+  _fe.fluxo = 'circuito'; feIr(1);
+}
+function feCircCam(rotulo, cls, id) {
+  return '<label class="' + cls + '"><input type="file" accept="image/*" capture="environment" hidden' + (id ? ' id="' + id + '"' : '') + ' onchange="feCircFoto(this)">' + rotulo + '</label>';
+}
+function feSlideCircuito() {
+  var c = _fe.circ;
+  if (!c) return '';
+  if (c.fim) return feSlideCircFim();
+  var p = feCircPos(c.i), ult = c.i === FE_CIRC_TOTAL - 1, prox = ult ? null : feCircPos(c.i + 1);
+  var h = '<div class="fe-slide"><div class="fe-prog"><div class="fe-prog-l"><span>Módulo <b>' + (c.i + 1) + '</b> de ' + FE_CIRC_TOTAL + '</span><span>' + c.enviadas + ' enviada(s)</span></div>' +
+    '<div class="fe-barra"><i style="width:' + Math.round(c.i / FE_CIRC_TOTAL * 100) + '%"></i></div></div>';
+  h += '<div class="fe-alvo">Fileira ' + p.fil + ' · Módulo ' + p.mod + '<small>Pegue o módulo inteiro: os 3 andares e os 2 pallets</small></div>';
+  if (!c.foto) {
+    var rot = !c.iniciado ? '<span>▶</span><b>Iniciar: Fileira 1 · Módulo 1</b><small>Toque para abrir a câmera</small>' : '<span>📷</span><b>Abrir a câmera</b><small>Fileira ' + p.fil + ' · Módulo ' + p.mod + '</small>';
+    h += feCircCam(rot, 'fe-cam', 'fe-circ-cam');
+  } else {
+    h += '<div class="fe-prev"><img src="' + c.foto + '" alt="Foto da Fileira ' + p.fil + ' Módulo ' + p.mod + '"></div>';
+    h += '<p class="fe-sub" style="margin:0;text-align:center">Dá para ler as folhas? Se não, repita.</p>';
+    h += '<div class="fe-dois">' + feCircCam('↺ Repetir', 'fe-btn sec', '') +
+      '<button class="fe-btn pri" onclick="feCircProximo()">' + (ult ? '✓ Enviar e concluir' : 'Próximo: F' + prox.fil + 'M' + prox.mod + ' →') + '</button></div>';
+  }
+  if (c.erro) h += '<div class="fe-erro">' + feEsc(c.erro) + '</div>';
+  h += '<div class="fe-dica">💡 Fique de frente, sem cortar as folhas. Cada foto é enviada quando você toca em Próximo.</div>';
+  return h + '</div>';
+}
+function feSlideCircFim() {
+  var c = _fe.circ, pend = c.enviando, fal = c.falhas.length;
+  var h = '<div class="fe-slide"><div class="fe-feito"><span>' + (fal ? '!' : '✓') + '</span><h2>' + (c.i >= FE_CIRC_TOTAL ? 'Circuito completo!' : 'Fotos salvas') + '</h2>' +
+    '<p>' + c.enviadas + ' foto(s) enviada(s)' + (pend ? ' · enviando ' + pend + '…' : '') + '</p>' +
+    (fal ? '<p class="fe-erro">' + fal + ' foto(s) não foram enviadas. Verifique a internet.</p>' : '<p>O Michael lê todas as fotos às <b>17:10</b> e atualiza o mapa.</p>') + '</div>';
+  if (fal) h += '<button class="fe-btn pri" onclick="feCircReenviar()">Tentar enviar de novo</button>';
+  return h + '<button class="fe-btn sec" onclick="feIr(0)">Voltar ao início</button></div>';
+}
+function feReduzir(file, ok, erro) {
+  var url = URL.createObjectURL(file), img = new Image();
+  img.onload = function() {
+    var max = 1600, w = img.naturalWidth, h = img.naturalHeight, k = Math.min(1, max / Math.max(w, h));
+    var c = document.createElement('canvas');
+    c.width = Math.round(w * k); c.height = Math.round(h * k);
+    c.getContext('2d').drawImage(img, 0, 0, c.width, c.height);
+    URL.revokeObjectURL(url);
+    ok(c.toDataURL('image/jpeg', 0.72));
+  };
+  img.onerror = function() { URL.revokeObjectURL(url); erro(); };
+  img.src = url;
+}
+function feCircFoto(inp) {
+  var file = inp.files && inp.files[0], c = _fe.circ;
+  if (!file || !c) return;
+  c.erro = '';
+  feReduzir(file, function(src) { c.foto = src; c.iniciado = true; feDesenhar(); },
+    function() { c.erro = 'Não consegui abrir essa foto. Tente de novo.'; feDesenhar(); });
+}
+function feCircEnviar(item) {
+  var c = _fe.circ;
+  c.enviando++;
+  return fetch(FIREBASE_URL + '/estoqueFotos.json', {
+    method: 'POST',
+    body: JSON.stringify({ fileira: item.fil, modulo: item.mod, parte: 1, de: 1, img: item.img, em: new Date().toISOString(), por: feUser(), circuito: true })
+  }).then(function(r) {
+    if (!r.ok) throw new Error('HTTP ' + r.status);
+    c.enviadas++; _fe.pendHoje = (_fe.pendHoje || 0) + 1;
+  }).catch(function() {
+    c.falhas.push(item);
+  }).then(function() {
+    c.enviando--;
+    if (state.currentPage === 'fotoestoque' && _fe.fluxo === 'circuito') feDesenhar();
+  });
+}
+function feCircProximo() {
+  var c = _fe.circ;
+  if (!c || !c.foto) return;
+  var p = feCircPos(c.i);
+  feCircEnviar({ fil: p.fil, mod: p.mod, img: c.foto });
+  c.foto = null; c.i++;
+  if (c.i >= FE_CIRC_TOTAL) { feCircConcluir(); return; }
+  feDesenhar(); window.scrollTo(0, 0);
+  // abre a câmera do próximo módulo no mesmo toque
+  var inp = document.getElementById('fe-circ-cam');
+  if (inp) { try { inp.click(); } catch (e) {} }
+}
+function feCircFinalizar() {
+  var c = _fe.circ;
+  if (!c || c.fim) return feIr(0);
+  if (c.foto) { var p = feCircPos(c.i); feCircEnviar({ fil: p.fil, mod: p.mod, img: c.foto }); c.foto = null; c.i++; }
+  feCircConcluir();
+}
+function feCircConcluir() {
+  var c = _fe.circ;
+  c.fim = true;
+  addLog('Circuito de fotos do estoque: ' + c.i + ' de ' + FE_CIRC_TOTAL + ' módulos');
+  feDesenhar(); window.scrollTo(0, 0);
+}
+function feCircReenviar() {
+  var c = _fe.circ, fila = c.falhas.slice();
+  c.falhas = [];
+  fila.forEach(feCircEnviar);
+  feDesenhar();
 }
 
 function feContar(fil) {

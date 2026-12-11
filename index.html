@@ -1247,25 +1247,23 @@ function aposCarregar(fn) {
 
 
 // --- NAVIGATION ----------------------------------------------------------------
+// Páginas tiradas do menu em 11/12/2026 a pedido do usuário. O código e os dados continuam
+// (state.compras, state.mural, financeiro, tokens ML/Shopee etc.), só não dá mais para abrir.
+var PAGINAS_REMOVIDAS = ['compras', 'mural', 'marketplaces', 'margemviva', 'precificacao', 'financeiro'];
+
 function getPagesAdmin() {
   return [
     { id: 'inicio',     label: 'Início',               icon: iconHome() },
     { id: 'tarefas',    label: 'Tarefas',               icon: iconTarefas() },
     { id: 'tv',         label: 'TV',                    icon: iconTV() },
-    { id: 'compras',    label: 'Compras',               icon: iconCart() },
     { id: 'estoque',    label: 'Estoque',               icon: iconEstoque() },
     { id: 'fotoestoque', label: 'Estoque por foto',     icon: iconCamera() },
     { id: 'ponto',      label: 'Ponto Virtual',         icon: iconPonto() },
-    { id: 'mural',      label: 'Mural',                 icon: iconMural() },
     { id: 'etiquetas',  label: 'Gerador de Etiquetas',  icon: iconLabel() },
     { id: 'tabnutri',   label: 'Tabela Nutricional',    icon: iconTabNutri() },
     { id: '__sep__',      label: '',                      icon: '' },
     { id: 'atencao',      label: 'Atenção',               icon: iconAtencao() },
     { id: 'produtos',     label: 'Produtos',              icon: iconProdutos() },
-    { id: 'marketplaces', label: 'Marketplaces',          icon: iconMkts() },
-    { id: 'margemviva',   label: 'Radar',                 icon: iconMargem() },
-    { id: 'precificacao', label: 'Precificação',          icon: iconPrecificacao() },
-    { id: 'financeiro',   label: 'Financeiro',            icon: iconFinanceiro() },
     { id: 'logs',         label: 'Logs',                  icon: iconLog() },
   ];
 }
@@ -1465,6 +1463,7 @@ async function renovarTokens() {
 
 function renderPage() {
   if (!state.currentUser) return;
+  if (PAGINAS_REMOVIDAS.indexOf(state.currentPage) !== -1) state.currentPage = 'inicio';
   var titles = { inicio:'Início', tarefas:'Tarefas', tv:'TV', compras:'Compras', estoque:'Estoque', fotoestoque:'Estoque por foto', ponto:'Ponto Virtual', mural:'Mural', etiquetas:'Gerador de Etiquetas', tabnutri:'Tabela Nutricional', produtos:'Produtos', marketplaces:'Marketplaces', margemviva:'Radar', precificacao:'Precificação', atencao:'Atenção', logs:'Logs', financeiro:'Financeiro' };
   var titleEl = document.getElementById('page-title');
   if (titleEl) titleEl.textContent = titles[state.currentPage] || '';
@@ -1511,6 +1510,7 @@ function renderPage() {
 
 function navigate(page) {
   if (!state.currentUser) return;
+  if (PAGINAS_REMOVIDAS.indexOf(page) !== -1) page = 'inicio';
   if (state.currentPage === 'tv' && page !== 'tv' && typeof tvParar === 'function') tvParar();
   state.currentPage = page;
   // Atualiza a URL com hash — permite botão Voltar e bookmarks
@@ -1533,7 +1533,7 @@ window.addEventListener('popstate', function(e) {
 function pageFromHash() {
   var hash = window.location.hash.replace('#', '').trim();
   // Lista de páginas válidas
-  var valid = ['inicio','tarefas','tv','compras','estoque','fotoestoque','ponto','mural','etiquetas','tabnutri','produtos','marketplaces','margemviva','precificacao','atencao','logs','financeiro'];
+  var valid = ['inicio','tarefas','tv','estoque','fotoestoque','ponto','etiquetas','tabnutri','produtos','atencao','logs'];
   return valid.indexOf(hash) !== -1 ? hash : 'inicio';
 }
 
@@ -1628,18 +1628,6 @@ function renderInicio() {
   <div class="stats-grid" style="margin-bottom:1rem">
     <div class="stat-card"><div class="stat-icon">📦</div><div class="stat-label">Tarefas Expedição Hoje</div><div class="stat-value">${expPendente}</div></div>
     <div class="stat-card"><div class="stat-icon">🏭</div><div class="stat-label">Tarefas Produção Hoje</div><div class="stat-value">${prodPendente}</div></div>
-    <div class="stat-card"><div class="stat-icon">🛒</div><div class="stat-label">Itens para Comprar</div><div class="stat-value">${comprasPendente}</div></div>
-    <div class="stat-card"><div class="stat-icon">📌</div><div class="stat-label">Recados no Mural</div><div class="stat-value">${muralTotal}</div></div>
-  </div>
-
-  <!-- Linha 2: Mural -->
-  <div style="margin-bottom:1rem">
-    <div class="card" style="min-height:200px">
-      <div class="card-header" style="margin-bottom:0.5rem">
-        <span class="card-title">📌 Mural de Recados</span>
-      </div>
-      ${muralHtml}
-    </div>
   </div>
 
   <!-- Linha 3: Tarefas Produção + Tarefas Expedição (somente visualização) -->

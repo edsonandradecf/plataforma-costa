@@ -450,6 +450,48 @@ body { font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif; b
 .tv-fixas .tv-sub { color:#6ee7b7; }
 .tv-fixas .tv-linha { background:rgba(52,211,153,.14); }
 .tv-fixas .tv-linha > span:last-child { color:#a7f3d0; }
+/* 11/12/2026: tira de avisos, Tarefas + Estoque do Full, Sacos no estoque */
+.tv-saco { position:relative; display:flex; justify-content:space-between; align-items:center; gap:0.5vw; padding:0.5vh 0.7vw;
+  background:#2f3552; border-radius:9px; margin-bottom:0.45vh; font-size:1.65vh; overflow:hidden; }
+.tv-saco .bar { position:absolute; left:0; top:0; bottom:0; background:rgba(167,139,250,.18); }
+.tv-saco > span { position:relative; }
+.tv-saco > span:first-child { overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+.tv-saco > span:last-child { font-weight:800; font-size:2vh; font-variant-numeric:tabular-nums; flex-shrink:0; text-align:right; }
+.tv-saco small { display:block; font-size:1.25vh; font-weight:600; color:#a5aecd; margin-top:0.2vh; }
+.tv-saco > span:last-child small { color:#c4b5fd; font-size:1.35vh; }
+.tv-saco.pouco > span:last-child { color:#fcd34d; }
+.tv-tira { flex-shrink:0; overflow:hidden; background:#272c44; border:1px solid #2f3552; border-radius:10px; height:4.2vh;
+  display:flex; align-items:center; -webkit-mask-image:linear-gradient(90deg,transparent,#000 3%,#000 97%,transparent);
+  mask-image:linear-gradient(90deg,transparent,#000 3%,#000 97%,transparent); }
+.tv-tira-trilho { display:flex; white-space:nowrap; animation:tvTira 28s linear infinite; }
+.tv-tira-seq { display:flex; align-items:center; justify-content:space-around; flex-shrink:0; min-width:96vw; }
+.tv-tira-item { font-size:2vh; font-weight:600; padding:0 1.2vw; }
+.tv-tira-item b { font-size:2.4vh; color:#fff; margin-right:0.3vw; }
+.tv-tira-item.prazo { color:#fde68a; }
+.tv-tira-item.erro { color:#fecdd3; }
+.tv-tira-item.ok { color:#a7f3d0; }
+.tv-tira-sep { color:#566089; font-size:2vh; padding:0 0.6vw; }
+@keyframes tvTira { from { transform:translateX(0); } to { transform:translateX(-50%); } }
+.tv-col2 { display:flex; flex-direction:column; gap:1.2vh; min-height:0; }
+.tv-col2 > .tv-tarefas { flex:0 0 auto; }
+.tv-col2 > .tv-fullest { flex:1; border-top:0.4vh solid #34d399; }
+#tvFullEst, #tvSacos { flex:1; min-height:0; overflow:hidden; }
+.tv-fe-pg { color:#8b93b5; font-weight:600; margin-left:0.3vw; }
+.tv-fe-pts { margin-left:auto; display:flex; gap:0.4vw; }
+.tv-fe-pts i { width:0.9vh; height:0.9vh; border-radius:50%; background:#3a4166; }
+.tv-fe-pts i.on { background:var(--c,#e8eaf2); }
+.tv-fe-row { display:grid; grid-template-columns:1.3fr 1fr 3.2vw 4.2vw; gap:0.6vw; align-items:center; padding:0.55vh 0; border-top:1px solid #2f3552; font-size:1.55vh; }
+.tv-fe-row:first-child { border-top:0; }
+.tv-fe-nm { white-space:nowrap; overflow:hidden; text-overflow:ellipsis; font-weight:600; }
+.tv-fe-bar { position:relative; height:0.8vh; background:#2f3552; border-radius:4px; }
+.tv-fe-bar i { position:absolute; left:0; top:0; bottom:0; border-radius:4px; }
+.tv-fe-bar i.v { background:#f87171; } .tv-fe-bar i.a { background:#fbbf24; } .tv-fe-bar i.g { background:#34d399; }
+.tv-fe-bar b { position:absolute; left:50%; top:-0.3vh; bottom:-0.3vh; width:2px; background:#60a5fa; opacity:.85; }
+.tv-fe-n { text-align:right; font-weight:700; font-variant-numeric:tabular-nums; }
+.tv-fe-d { text-align:right; font-weight:800; white-space:nowrap; }
+.tv-fe-d.v { color:#f87171; } .tv-fe-d.a { color:#fbbf24; } .tv-fe-d.g { color:#34d399; }
+.tv-fe-in { animation:tvFeIn .6s ease; }
+@keyframes tvFeIn { from { opacity:0; transform:translateX(1.5vw); } to { opacity:1; transform:none; } }
 .tv-zerados { display:grid; grid-template-columns:1fr 1fr; gap:0.6vh 0.6vw; }
 .tv-zerado { display:block; background:#2f3552; border-radius:8px; padding:0.7vh 0.6vw;
   font-size:1.5vh; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; border-left:3px solid #fb7185; }
@@ -2100,7 +2142,9 @@ function tvBuscarExtras() {
       .then(function(r){ return r.ok ? r.json() : undefined; })
       .catch(function(){ return undefined; });
   }
-  return Promise.all([ler('tvPedidos'), ler('tvFull'), ler('tvTarefasFixas')]).then(function(res) {
+  return Promise.all([ler('tvPedidos'), ler('tvFull'), ler('tvTarefasFixas'), ler('atencaoFull'), ler('estoqueMapa/posicoes')]).then(function(res) {
+    if (res[3] !== undefined) _tvFe     = res[3] || {};
+    if (res[4] !== undefined) _tvSacos  = res[4] || {};
     if (res[0] !== undefined) _tvExtra.pedidos = res[0];
     if (res[1] !== undefined) _tvExtra.full    = res[1];
     if (res[2] !== undefined) _tvExtra.fixas   = res[2];
@@ -2186,7 +2230,8 @@ function tvRenderTarefas() {
   if (!box) return;
   var avisos = tvAvisoPrazo() + tvAvisoFalha();
   var fixas = tvTarefasFixas();
-  box.innerHTML = (avisos || (fixas ? '' : '<div class="tv-vazio">Nenhum aviso</div>')) + fixas;
+  box.innerHTML = fixas || '<div class="tv-vazio">Nenhuma tarefa</div>';
+  tvRenderTira(avisos);   // avisos agora passam na tira corrida
 }
 
 function tvRenderFull() {
@@ -2253,6 +2298,122 @@ function tvRenderRepor() {
   box.innerHTML = html;
 }
 
+// ---------- 11/12/2026: tira de avisos, Estoque do Full (carrossel) e Sacos no estoque ----------
+// Fontes (so leitura, a cada 60 s junto com tvBuscarExtras): /atencaoFull.json e /estoqueMapa/posicoes.json
+var _tvSacos=null;
+function tvNomeSaco(p){var m=String(p).match(/^(.*?)\s*-\s*\d+\s*K?G$/i);var b=(m?m[1]:String(p)).toLowerCase();
+  b=b.replace(/(^|\s)(\S)/g,function(a,s,c){return s+c.toUpperCase();}).replace(/ (De|Da|Do|Em) /g,function(w){return w.toLowerCase();});
+  return b.replace('Abobora','Abóbora').replace(' em Po',' em pó').replace(/ Po$/,' em pó').replace(/^Semente de /,'');}
+// Sem limite: se nao couber no card, vira paginas que passam no carrossel (mesmo tempo do Full)
+var _tvSacosPag = 0;
+function tvSacoLinha(i, max) {
+  return '<div class="tv-saco' + (i.qtd <= 5 ? ' pouco' : '') + '"><div class="bar" style="width:' + Math.max(4, Math.round(i.qtd / max * 100)) + '%"></div>' +
+    '<span>' + esc(i.nome) + '</span>' +
+    '<span>' + i.qtd + ' sacos' + (i.kg != null ? '<small>' + i.kg.toLocaleString('pt-BR') + ' kg</small>' : '') + '</span></div>';
+}
+function tvSacosLista() {
+  var pos = _tvSacos, soma = {};
+  Object.keys(pos).forEach(function(k) {
+    var p = pos[k]; if (!p || p.estado !== 'ocupada' || typeof p.qtd !== 'number') return;
+    var et = (String(p.obs || '').match(/Etiqueta ([A-Z0-9]+)-/) || [])[1] || ''; if (!/^M/.test(et)) return;
+    soma[p.produto] = (soma[p.produto] || 0) + p.qtd;
+  });
+  // kg = sacos x peso do saco que esta no nome ("SEMENTE DE CHIA - 25 KG" -> 25)
+  return Object.keys(soma).map(function(k) {
+    var m = String(k).match(/(\d+(?:[.,]\d+)?)\s*KG\s*$/i), peso = m ? Number(m[1].replace(',', '.')) : 0;
+    return { nome: tvNomeSaco(k), qtd: soma[k], peso: peso, kg: peso ? soma[k] * peso : null };
+  }).sort(function(a, b){ return b.qtd - a.qtd; });
+}
+// Quantas linhas cabem: mede 2 linhas de teste (altura + espaco entre elas)
+function tvSacosPorPag(box) {
+  var t = { nome:'x', qtd:1, kg:1 };
+  box.innerHTML = tvSacoLinha(t, 1) + tvSacoLinha(t, 1);
+  var r = box.querySelectorAll('.tv-saco'), passo = r.length > 1 ? r[1].offsetTop - r[0].offsetTop : 0;
+  var alt = box.clientHeight;
+  return (passo > 0 && alt > 0) ? Math.max(1, Math.floor((alt + passo - r[0].offsetHeight) / passo)) : 1000;
+}
+function tvRenderSacos() {
+  var box = document.getElementById('tvSacos'), pg = document.getElementById('tvSacosPg');
+  if (!box) return;
+  if (!_tvSacos) { box.innerHTML = '<div class="tv-vazio">Carregando...</div>'; return; }
+  var L = tvSacosLista();
+  if (!L.length) { box.innerHTML = '<div class="tv-vazio">Sem leitura dos pallets</div>'; if (pg) pg.innerHTML = ''; return; }
+  var porPag = tvSacosPorPag(box), tot = Math.ceil(L.length / porPag), n = _tvSacosPag % tot, max = L[0].qtd;
+  box.innerHTML = L.slice(n * porPag, (n + 1) * porPag).map(function(i){ return tvSacoLinha(i, max); }).join('');
+  if (pg) pg.innerHTML = tot > 1 ? '<span class="tv-fe-pg">' + (n + 1) + '/' + tot + '</span><span class="tv-fe-pts">' +
+    Array.apply(null, Array(tot)).map(function(x, i){ return '<i class="' + (i === n ? 'on' : '') + '" style="--c:#a78bfa"></i>'; }).join('') + '</span>' : '';
+  if (tot > 1) { box.classList.remove('tv-fe-in'); void box.offsetWidth; box.classList.add('tv-fe-in'); }
+}
+// Tira corrida com os avisos (prazo, falha e buffering) entre o cabecalho e os quadros
+var _tvTiraTxt = null;
+function tvRenderTira(avisosHtml) {
+  var t = document.getElementById('tvTira');
+  if (!t) return;
+  var tmp = document.createElement('div'); tmp.innerHTML = avisosHtml || '';
+  var itens = [].slice.call(tmp.querySelectorAll('.tv-aviso')).map(function(a) {
+    var tipo = a.classList.contains('erro') ? 'erro' : a.classList.contains('ok') ? 'ok' : 'prazo';
+    return '<span class="tv-tira-item ' + tipo + '">' + a.innerHTML + '</span>';
+  });
+  if (!itens.length) itens = ['<span class="tv-tira-item ok">Nenhum aviso</span>'];
+  var bloco = itens.join('<span class="tv-tira-sep">•</span>') + '<span class="tv-tira-sep">•</span>';
+  if (bloco === _tvTiraTxt) return;              // nao reinicia a animacao se nada mudou
+  _tvTiraTxt = bloco;
+  t.innerHTML = '<div class="tv-tira-seq">' + bloco + '</div><div class="tv-tira-seq" aria-hidden="true">' + bloco + '</div>';
+}
+// ---- Estoque do Full (mesma conta da aba Atenção), carrossel ML <-> Shopee ----
+// Sem limite de produtos: se nao couber no card, a lista vira varias paginas no carrossel.
+var _tvFe = null, _tvFePag = 0, TV_FE_SEG = 12, TV_FE_META = 60, TV_FE_ALERTA = 30;
+var TV_FE_LADOS = [['ml','Mercado Livre','#facc15'],['shopee','Shopee','#f97316']];
+function tvFeCalc(it) {
+  var dia = (Number(it.v30) || 0) / 30, fator = 1;
+  if (it.r7 && it.r30) { var tend = it.r7 / it.r30 - 1; fator = Math.min(1.2, Math.max(0.8, 1 + tend / 2)); }
+  var ritmo = dia * fator, disp = Number(it.disp) || 0, meta = Math.ceil(ritmo * TV_FE_META);
+  return { nome: it.nome, disp: disp, meta: meta, dura: ritmo > 0 ? disp / ritmo : Infinity, v30: Number(it.v30) || 0 };
+}
+function tvFeLinha(i) {
+  var c = i.dura < TV_FE_ALERTA ? 'v' : i.dura < TV_FE_META ? 'a' : 'g';
+  var pct = Math.min(100, i.meta ? i.disp / i.meta * 100 : 100);
+  var dur = i.disp < 1 ? 'zerado' : i.dura > 365 ? '+1 ano' : '~' + Math.round(i.dura) + ' d';
+  return '<div class="tv-fe-row"><span class="tv-fe-nm">' + esc(i.nome) + '</span>' +
+    '<div class="tv-fe-bar"><i class="' + c + '" style="width:' + pct + '%"></i><b></b></div>' +
+    '<span class="tv-fe-n">' + i.disp + '</span><span class="tv-fe-d ' + c + '">' + dur + '</span></div>';
+}
+// Quantas linhas cabem no card agora (mede uma linha de verdade)
+function tvFePorPag(box) {
+  box.innerHTML = '<div class="tv-fe-lista">' + tvFeLinha({ nome:'x', disp:1, meta:1, dura:1, v30:1 }) + '</div>';
+  var row = box.querySelector('.tv-fe-row');
+  var h = row ? row.offsetHeight : 0, alt = box.clientHeight;
+  return (h > 0 && alt > 0) ? Math.max(1, Math.floor(alt / h)) : 1000;   // sem medida (aba oculta): tudo numa pagina
+}
+// Monta as paginas: todas do ML, depois todas da Shopee
+function tvFePaginas(porPag) {
+  var P = [];
+  TV_FE_LADOS.forEach(function(l) {
+    var itens = (_tvFe && _tvFe[l[0]]) || [];
+    var L = itens.filter(function(i){ return (Number(i.v30) || 0) > 0 || (Number(i.disp) || 0) > 0; }).map(tvFeCalc)
+      .sort(function(a, b){ return (b.disp - a.disp) || (b.v30 - a.v30); });   // mais estoque primeiro
+    if (!L.length) { P.push({ lado: l, itens: [], n: 1, tot: 1 }); return; }
+    var tot = Math.ceil(L.length / porPag);
+    for (var k = 0; k < tot; k++) P.push({ lado: l, itens: L.slice(k * porPag, (k + 1) * porPag), n: k + 1, tot: tot });
+  });
+  return P;
+}
+function tvRenderFullEst() {
+  var box = document.getElementById('tvFullEst'), tit = document.getElementById('tvFeTit'), pts = document.getElementById('tvFePts');
+  if (!box) return;
+  if (_tvFe === null) { box.innerHTML = '<div class="tv-vazio">Carregando...</div>'; return; }
+  var P = tvFePaginas(tvFePorPag(box));
+  var idx = _tvFePag % P.length, p = P[idx];
+  tit.innerHTML = 'Estoque do Full · <span style="color:' + p.lado[2] + '">' + p.lado[1] + '</span>' +
+    (p.tot > 1 ? ' <span class="tv-fe-pg">' + p.n + '/' + p.tot + '</span>' : '');
+  pts.innerHTML = P.map(function(x, i){ return '<i class="' + (i === idx ? 'on' : '') + '" style="--c:' + x.lado[2] + '"></i>'; }).join('');
+  box.innerHTML = p.itens.length ? '<div class="tv-fe-lista">' + p.itens.map(tvFeLinha).join('') + '</div>'
+                                 : '<div class="tv-vazio">Sem dados do Full</div>';
+  box.classList.remove('tv-fe-in'); void box.offsetWidth; box.classList.add('tv-fe-in');
+}
+// Carrossel: troca a pagina do Full e dos Sacos a cada TV_FE_SEG segundos
+var _tvCarrossel = null;
+
 function tvPainelHTML() {
   var n = new Date();
   return '<div id="tvPanel" class="tv-panel">' +
@@ -2263,11 +2424,15 @@ function tvPainelHTML() {
         '<div class="tv-pill" id="tvClock"><b>' + n.toLocaleDateString('pt-BR', { weekday:'short', day:'2-digit', month:'2-digit' }) + '</b> · ' + tvHHMM(n) + '</div>' +
       '</div>' +
     '</div>' +
+    '<div class="tv-tira"><div class="tv-tira-trilho" id="tvTira"></div></div>' +
     '<div class="tv-pedidos" id="tvPedidos"></div>' +
     '<div class="tv-baixo">' +
-      '<div class="tv-box"><h2><span class="tv-dot" style="--c:#fbbf24"></span>Avisos e tarefas</h2><div id="tvTarefas"></div></div>' +
+      '<div class="tv-col2">' +
+        '<div class="tv-box tv-tarefas"><h2><span class="tv-dot" style="--c:#fbbf24"></span>Tarefas</h2><div id="tvTarefas"></div></div>' +
+        '<div class="tv-box tv-fullest"><h2><span class="tv-dot" style="--c:#34d399"></span><span id="tvFeTit">Estoque do Full</span><span class="tv-fe-pts" id="tvFePts"></span></h2><div id="tvFullEst"></div></div>' +
+      '</div>' +
       '<div class="tv-box"><h2><span class="tv-dot" style="--c:#60a5fa"></span>Full a enviar</h2><div id="tvFull"></div></div>' +
-      '<div class="tv-box"><h2><span class="tv-dot" style="--c:#fb7185"></span>Repor estoque</h2><div id="tvRepor"></div></div>' +
+      '<div class="tv-box"><h2><span class="tv-dot" style="--c:#a78bfa"></span>Sacos no estoque<span id="tvSacosPg" style="margin-left:auto;display:flex;align-items:center;gap:0.6vw"></span></h2><div id="tvSacos"></div></div>' +
     '</div>' +
   '</div>';
 }
@@ -2280,7 +2445,8 @@ function tvAtualizarDados() {
     tvRenderPedidos();
     tvRenderTarefas();
     tvRenderFull();
-    tvRenderRepor();
+    tvRenderSacos();
+    tvRenderFullEst();
   } catch (e) { console.warn('TV: falha ao atualizar', e); }
 }
 
@@ -2310,6 +2476,12 @@ function tvIniciar() {
     tvBuscarExtras();
   }, TV_EXTRA_SEG * 1000);
 
+  _tvCarrossel = setInterval(function() {
+    if (!document.getElementById('tvPanel')) { tvParar(); return; }
+    _tvFePag++; _tvSacosPag++;
+    try { tvRenderFullEst(); tvRenderSacos(); } catch (e) {}
+  }, TV_FE_SEG * 1000);
+
   // Releitura periodica do estado: se a conexao em tempo real cair, tarefas e
   // estoque nao ficam defasados. So LE; nao grava nada.
   _tvPollTimer = setInterval(function() {
@@ -2336,6 +2508,7 @@ function tvParar() {
   if (_tvPollTimer)  { clearInterval(_tvPollTimer);  _tvPollTimer  = null; }
   if (_tvExtraTimer) { clearInterval(_tvExtraTimer); _tvExtraTimer = null; }
   if (_tvRelogio)    { clearInterval(_tvRelogio);    _tvRelogio    = null; }
+  if (_tvCarrossel)  { clearInterval(_tvCarrossel);  _tvCarrossel  = null; }
   if (_tvWakeLock) { try { _tvWakeLock.release(); } catch(e) {} _tvWakeLock = null; }
 }
 

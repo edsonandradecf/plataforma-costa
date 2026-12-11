@@ -181,7 +181,6 @@ function feHtml() {
   else if (f.passo === 3) h += feSlideFoto();
   else h += feSlideEnviado();
   h += '</div>';
-  if (f.passo === 0 && isAdmin()) h += fePainelAdmin();
   if (f.edCod) h += feEditorHtml();
   return h;
 }
